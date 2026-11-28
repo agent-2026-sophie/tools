@@ -337,7 +337,7 @@ pre.content {
 
 pre.content.clamp {
   max-height: 260px;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 pre.content .dim-reminder {
@@ -805,30 +805,38 @@ pre.content .j-bool, pre.content .j-null { color: #b03a52; }
       stepsUl.appendChild(li);
     }
 
-    // 为溢出的内容块加展开按钮
-    stepsUl.querySelectorAll('pre.content.clamp').forEach((pre) => {
-      requestAnimationFrame(() => {
-        if (pre.scrollHeight > pre.clientHeight + 4) {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'expand-btn';
-          btn.textContent = '展开全文';
-          btn.addEventListener('click', () => {
-            const clamped = pre.classList.toggle('clamp');
-            btn.textContent = clamped ? '展开全文' : '收起';
-          });
-          pre.insertAdjacentElement('afterend', btn);
-        }
-      });
-    });
-
     applyFilter();
+  }
+
+  // 折叠块在 display:none 时 scrollHeight 恒为 0，只能在展开后按需检查并注入展开按钮
+  function ensureExpandBtn(pre) {
+    if (pre.dataset.btnDone !== undefined) return;
+    pre.dataset.btnDone = pre.scrollHeight > pre.clientHeight + 4 ? '1' : '0';
+    if (pre.dataset.btnDone !== '1') return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'expand-btn';
+    btn.textContent = '展开全文';
+    btn.addEventListener('click', () => {
+      const clamped = pre.classList.toggle('clamp');
+      btn.textContent = clamped ? '展开全文' : '收起';
+    });
+    pre.insertAdjacentElement('afterend', btn);
+  }
+
+  function checkVisibleClamps(root) {
+    requestAnimationFrame(() =>
+      root.querySelectorAll('pre.content.clamp').forEach(ensureExpandBtn));
   }
 
   // 展开收起（事件委托）
   stepsUl.addEventListener('click', (e) => {
     const headEl = e.target.closest('.step-head');
-    if (headEl) headEl.parentElement.classList.toggle('open');
+    if (!headEl) return;
+    const li = headEl.parentElement;
+    const opening = !li.classList.contains('open');
+    li.classList.toggle('open');
+    if (opening) checkVisibleClamps(li);
   });
 
   // ---------- 过滤 ----------
@@ -858,8 +866,10 @@ pre.content .j-bool, pre.content .j-null { color: #b03a52; }
   searchInput.addEventListener('input', applyFilter);
   errOnly.addEventListener('change', applyFilter);
 
-  $('[data-expand-all]').addEventListener('click', () =>
-    stepsUl.querySelectorAll('.step').forEach((li) => li.classList.add('open')));
+  $('[data-expand-all]').addEventListener('click', () => {
+    stepsUl.querySelectorAll('.step').forEach((li) => li.classList.add('open'));
+    checkVisibleClamps(stepsUl);
+  });
   $('[data-collapse-all]').addEventListener('click', () =>
     stepsUl.querySelectorAll('.step').forEach((li) => li.classList.remove('open')));
 })();
