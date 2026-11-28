@@ -483,6 +483,7 @@ pre.content .j-bool, pre.content .j-null { color: #b03a52; }
     <button type="button" class="btn primary" data-load-sample>加载示例轨迹</button>
     <button type="button" class="btn" data-open-file>导入 JSON 文件</button>
     <button type="button" class="btn" data-toggle-paste>粘贴 JSON</button>
+    <button type="button" class="btn" data-download-tool>下载本工具（HTML）</button>
     <input type="file" accept=".json,.atif,application/json" data-file-input hidden>
   </section>
 
@@ -634,6 +635,30 @@ pre.content .j-bool, pre.content .j-null { color: #b03a52; }
     const text = pasteInput.value.trim();
     if (!text) return showMsg('请先粘贴 JSON 内容。');
     parseText(text, '粘贴内容');
+  });
+
+  // 下载本工具为独立单文件（内联外部样式表，可离线双击打开）
+  $('[data-download-tool]').addEventListener('click', async () => {
+    try {
+      let html = await (await fetch(location.href)).text();
+      const linkTag = html.match(/<link rel="stylesheet" href="[^"]*style\.css">/);
+      if (linkTag) {
+        const href = linkTag[0].match(/href="([^"]*)"/)[1];
+        try {
+          const css = await (await fetch(href)).text();
+          html = html.replace(linkTag[0], '<style>\n' + css + '\n</style>');
+        } catch (e) { /* 样式获取失败时保留原 link 引用 */ }
+      }
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'atif-viewer.html';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      showMsg('已下载 atif-viewer.html，双击即可在本地打开使用（无需联网）。', 'is-ok');
+    } catch (e) {
+      showMsg('下载失败：' + e.message + '（如为本地 file:// 打开，可直接 Ctrl/Cmd+S 保存页面）');
+    }
   });
 
   // 拖拽导入
