@@ -1,0 +1,112 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Georgia, "Times New Roman", "Songti SC", "Noto Serif CJK SC", serif;
+  line-height: 1.7;
+  color: #273142;
+  background: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  justify-content: center;
+  padding: 3rem 1.25rem;
+}
+
+.wrap {
+  width: min(720px, 100%);
+}
+
+.wrap.narrow {
+  width: min(560px, 100%);
+}
+
+.crumb {
+  margin-bottom: 1.6rem;
+  font-size: 0.85rem;
+}
+
+.crumb a {
+  color: #7b8494;
+  text-decoration: none;
+}
+
+.crumb a:hover {
+  color: #182033;
+}
+
+.page-head h1 {
+  font-size: 1.55rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #182033;
+}
+
+.lead {
+  margin-top: 0.6rem;
+  color: #7b8494;
+  font-size: 0.95rem;
+}
+
+.cards {
+  margin-top: 2.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.15rem 1.25rem;
+  border: 1px solid #edf0f4;
+  border-radius: 6px;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.2s ease;
+}
+
+.card:hover {
+  border-color: #182033;
+}
+
+.card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-title {
+  display: block;
+  font-weight: 600;
+  font-size: 1.02rem;
+  color: #182033;
+}
+
+.card-desc {
+  display: block;
+  margin-top: 0.25rem;
+  color: #7b8494;
+  font-size: 0.87rem;
+}
+
+.card-arrow {
+  color: #7b8494;
+}
+
+.more-note {
+  margin-top: 1.8rem;
+  color: #7b8494;
+  font-size: 0.85rem;
+}
+
+.placeholder {
+  margin-top: 2.4rem;
+  padding: 2rem;
+  border: 1px dashed #d8dce2;
+  border-radius: 6px;
+  text-align: center;
+  color: #7b8494;
+}
