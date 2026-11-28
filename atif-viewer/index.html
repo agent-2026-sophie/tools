@@ -3,19 +3,866 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ATIF 轨迹可视化 — 开发中</title>
+<title>ATIF 轨迹可视化</title>
+<meta name="description" content="导入 ATIF（Agent Trajectory Interchange Format）轨迹 JSON，逐步浏览 Agent 的推理消息、工具调用与观测结果">
 <link rel="stylesheet" href="../assets/style.css">
+<style>
+/* ===== 页面局部样式 ===== */
+.import-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.6rem;
+}
+
+.btn {
+  padding: 0.5rem 1rem;
+  border: 1px solid #d8dce2;
+  border-radius: 5px;
+  background: #fff;
+  color: #273142;
+  font-family: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn:hover {
+  border-color: #182033;
+  color: #182033;
+}
+
+.btn.primary {
+  border-color: #182033;
+  background: #182033;
+  color: #fff;
+}
+
+.btn.primary:hover {
+  background: #2a3550;
+}
+
+.paste-box {
+  margin-top: 0.8rem;
+}
+
+.paste-box textarea {
+  width: 100%;
+  min-height: 130px;
+  padding: 0.7rem;
+  border: 1px solid #d8dce2;
+  border-radius: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  color: #273142;
+  resize: vertical;
+}
+
+.paste-box .btn {
+  margin-top: 0.5rem;
+}
+
+.msg {
+  margin-top: 0.8rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 5px;
+  font-size: 0.85rem;
+}
+
+.msg.is-error {
+  border: 1px solid #e3b6b6;
+  background: #fdf3f3;
+  color: #a4453f;
+}
+
+.msg.is-ok {
+  border: 1px solid #bfdcc7;
+  background: #f2f9f4;
+  color: #3d7a4e;
+}
+
+.welcome {
+  margin-top: 1.4rem;
+  padding: 1.6rem;
+  border: 1px dashed #d8dce2;
+  border-radius: 6px;
+  color: #7b8494;
+  font-size: 0.9rem;
+}
+
+/* 概要 */
+.meta-card {
+  margin-top: 1.4rem;
+  border: 1px solid #edf0f4;
+  border-radius: 6px;
+  padding: 1rem 1.1rem;
+}
+
+.meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.55rem 1.4rem;
+}
+
+.meta-item {
+  min-width: 0;
+}
+
+.meta-k {
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  font-size: 0.66rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #9aa1ad;
+}
+
+.meta-v {
+  color: #273142;
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta-v.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+}
+
+.stats-row {
+  margin-top: 0.8rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 0.6rem;
+}
+
+.stat {
+  border: 1px solid #edf0f4;
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+  text-align: center;
+}
+
+.stat b {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #182033;
+}
+
+.stat.is-err b {
+  color: #a4453f;
+}
+
+.stat span {
+  font-size: 0.72rem;
+  color: #7b8494;
+}
+
+/* 工具栏 */
+.toolbar {
+  margin-top: 1.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.chip {
+  padding: 0.28rem 0.75rem;
+  border: 1px solid #d8dce2;
+  border-radius: 999px;
+  background: #fff;
+  color: #565b65;
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.chip.active {
+  border-color: #182033;
+  background: #182033;
+  color: #fff;
+}
+
+.toolbar input[type="search"] {
+  flex: 1;
+  min-width: 180px;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid #d8dce2;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  color: #273142;
+}
+
+.toolbar label.err-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: #565b65;
+  cursor: pointer;
+  user-select: none;
+}
+
+.count-note {
+  margin-top: 0.7rem;
+  font-size: 0.78rem;
+  color: #9aa1ad;
+}
+
+/* 步骤列表 */
+.steps {
+  list-style: none;
+  margin-top: 0.5rem;
+}
+
+.step {
+  border: 1px solid #edf0f4;
+  border-radius: 6px;
+  margin-top: 0.55rem;
+  background: #fff;
+}
+
+.step.is-hidden {
+  display: none;
+}
+
+.step-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+
+.badge {
+  flex: 0 0 auto;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  font-size: 0.66rem;
+  letter-spacing: 0.05em;
+}
+
+.badge.system { background: #eef0f3; color: #6b7280; }
+.badge.user { background: #e3ecf7; color: #3b6ea5; }
+.badge.agent { background: #dff0e3; color: #3d7a4e; }
+.badge.err { background: #f7dfdd; color: #a4453f; }
+
+.step-id {
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  font-size: 0.72rem;
+  color: #9aa1ad;
+}
+
+.llm-note {
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  font-size: 0.68rem;
+  color: #9aa1ad;
+}
+
+.tool-chip {
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+  background: #f4f6f8;
+  color: #55617a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+}
+
+.step-preview {
+  flex: 1;
+  min-width: 140px;
+  color: #7b8494;
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-caret {
+  margin-left: auto;
+  color: #9aa1ad;
+  transition: transform 0.15s ease;
+}
+
+.step.open .step-caret {
+  transform: rotate(90deg);
+}
+
+.step-body {
+  display: none;
+  border-top: 1px solid #edf0f4;
+  padding: 0.8rem 0.95rem 0.95rem;
+}
+
+.step.open .step-body {
+  display: block;
+}
+
+.block-label {
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  font-size: 0.66rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #9aa1ad;
+  margin: 0.6rem 0 0.3rem;
+}
+
+.block-label:first-child {
+  margin-top: 0;
+}
+
+pre.content {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+  line-height: 1.55;
+  color: #333d4f;
+  background: #f8f9fb;
+  border: 1px solid #eef0f3;
+  border-radius: 5px;
+  padding: 0.6rem 0.75rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+pre.content.clamp {
+  max-height: 260px;
+  overflow: hidden;
+}
+
+pre.content .dim-reminder {
+  color: #a5adb9;
+}
+
+pre.content .j-key { color: #7a5aa8; }
+pre.content .j-str { color: #3d7a4e; }
+pre.content .j-num { color: #b3591f; }
+pre.content .j-bool, pre.content .j-null { color: #b03a52; }
+
+.expand-btn {
+  margin-top: 0.3rem;
+  border: 0;
+  background: transparent;
+  color: #3b6ea5;
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  font-size: 0.72rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* 工具调用块 */
+.call-card {
+  border: 1px solid #eef0f3;
+  border-radius: 5px;
+  margin-top: 0.55rem;
+  overflow: hidden;
+}
+
+.call-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.7rem;
+  background: #f8f9fb;
+  border-bottom: 1px solid #eef0f3;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+}
+
+.call-head .fname {
+  font-weight: 600;
+  color: #182033;
+}
+
+.call-head .cid {
+  color: #9aa1ad;
+  font-size: 0.7rem;
+}
+
+.call-head .status {
+  margin-left: auto;
+}
+
+.result-block {
+  padding: 0.5rem 0.7rem 0.65rem;
+}
+
+.result-block + .result-block {
+  border-top: 1px dashed #eef0f3;
+}
+
+.intro {
+  margin-top: 2.2rem;
+  border: 1px solid #edf0f4;
+  border-radius: 6px;
+  padding: 0.9rem 1.1rem;
+}
+
+.intro summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #182033;
+  font-size: 0.95rem;
+}
+
+.intro-body {
+  margin-top: 0.8rem;
+  font-size: 0.88rem;
+  color: #454e5c;
+}
+
+.intro-body p {
+  margin-bottom: 0.6rem;
+}
+
+.intro-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  background: #f4f6f8;
+  border-radius: 4px;
+  padding: 0.05rem 0.35rem;
+}
+
+.intro table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.7rem 0 1rem;
+  font-size: 0.82rem;
+}
+
+.intro th, .intro td {
+  border: 1px solid #edf0f4;
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.intro th {
+  background: #f8f9fb;
+  font-weight: 600;
+  color: #182033;
+}
+
+.intro td code {
+  white-space: nowrap;
+}
+
+.intro a {
+  color: #3b6ea5;
+}
+
+.intro ul {
+  padding-left: 1.2rem;
+}
+
+@media (max-width: 640px) {
+  .meta-grid { grid-template-columns: 1fr 1fr; }
+  .stats-row { grid-template-columns: repeat(3, 1fr); }
+}
+</style>
 </head>
 <body>
-<main class="wrap narrow">
+<main class="wrap narrow" style="width:min(760px,100%)">
   <header class="page-head">
     <p class="crumb"><a href="/tools/">← 返回 Tools</a></p>
     <h1>ATIF 轨迹可视化</h1>
-    <p class="lead">将 ATIF 格式的 Agent 轨迹渲染为可交互的时间线视图。</p>
+    <p class="lead">导入 ATIF 格式的 Agent 轨迹 JSON，逐步浏览推理消息、工具调用与观测结果。所有解析均在浏览器本地完成，数据不会上传。</p>
   </header>
-  <section class="placeholder">
-    <p>工具开发中，敬请期待。</p>
+
+  <section class="import-bar">
+    <button type="button" class="btn primary" data-load-sample>加载示例轨迹</button>
+    <button type="button" class="btn" data-open-file>导入 JSON 文件</button>
+    <button type="button" class="btn" data-toggle-paste>粘贴 JSON</button>
+    <input type="file" accept=".json,.atif,application/json" data-file-input hidden>
   </section>
+
+  <section class="paste-box" data-paste-box hidden>
+    <textarea data-paste-input placeholder='粘贴 ATIF 轨迹 JSON 全文…'></textarea>
+    <button type="button" class="btn" data-parse-paste>解析粘贴内容</button>
+  </section>
+
+  <p class="msg" data-msg hidden></p>
+
+  <section class="welcome" data-welcome>
+    <p>尚未导入轨迹。可点击上方「加载示例轨迹」体验，或导入本地 <code>.json</code> 轨迹文件（也支持直接拖拽文件到页面）。页面底部的「什么是 ATIF 格式？」附有格式速览与参考链接。</p>
+  </section>
+
+  <section data-viewer hidden>
+    <div class="meta-card"><div class="meta-grid" data-meta></div></div>
+    <div class="stats-row" data-stats></div>
+
+    <div class="toolbar">
+      <button type="button" class="chip active" data-src-filter="all">全部</button>
+      <button type="button" class="chip" data-src-filter="agent">agent</button>
+      <button type="button" class="chip" data-src-filter="user">user</button>
+      <button type="button" class="chip" data-src-filter="system">system</button>
+      <label class="err-toggle"><input type="checkbox" data-err-only> 只看有错误</label>
+      <input type="search" placeholder="搜索消息 / 工具名 / 参数 / 结果…" data-search>
+      <button type="button" class="btn" data-expand-all>全部展开</button>
+      <button type="button" class="btn" data-collapse-all>全部收起</button>
+    </div>
+    <p class="count-note" data-count-note></p>
+    <ul class="steps" data-steps></ul>
+  </section>
+
+  <details class="intro">
+    <summary>什么是 ATIF 格式？</summary>
+    <div class="intro-body">
+      <p><strong>ATIF（Agent Trajectory Interchange Format）</strong>是 <a href="https://harborframework.com/docs/trajectory-format" target="_blank" rel="noopener">Harbor 框架</a>提出的基于 JSON 的标准化轨迹格式（RFC 0001），用于统一记录 Agent 的完整交互历史：用户输入、Agent 步骤、工具调用、观测结果等，使同一份数据可直接用于调试、可视化以及 SFT / RL 训练管线。</p>
+      <p>一个 ATIF 文件就是一个 JSON 对象，核心是顶层元数据加 <code>steps</code> 数组：</p>
+      <table>
+        <tr><th>顶层字段</th><th>说明</th></tr>
+        <tr><td><code>schema_version</code></td><td>格式版本，如 <code>ATIF-v1.7</code></td></tr>
+        <tr><td><code>session_id</code> / <code>trajectory_id</code></td><td>会话与轨迹的唯一标识</td></tr>
+        <tr><td><code>agent</code></td><td>产生轨迹的 Agent 信息：<code>name</code>、<code>version</code>、<code>model_name</code></td></tr>
+        <tr><td><code>steps</code></td><td>按时间顺序排列的步骤数组（见下）</td></tr>
+        <tr><td><code>extra</code></td><td>可选扩展信息：来源数据集、时间、统计等</td></tr>
+      </table>
+      <table>
+        <tr><th>step 字段</th><th>说明</th></tr>
+        <tr><td><code>step_id</code></td><td>步骤序号</td></tr>
+        <tr><td><code>source</code></td><td>消息来源：<code>system</code> / <code>user</code> / <code>agent</code></td></tr>
+        <tr><td><code>message</code></td><td>该步骤的文本内容（系统提示、用户输入、Agent 思考与回复）</td></tr>
+        <tr><td><code>tool_calls</code></td><td>本步发起的工具调用：<code>tool_call_id</code>、<code>function_name</code>、<code>arguments</code></td></tr>
+        <tr><td><code>observation</code></td><td>工具返回：<code>results[]</code>，每条含 <code>source_call_id</code>、<code>content</code>，错误标记在 <code>extra.is_error</code></td></tr>
+        <tr><td><code>llm_call_count</code></td><td>本步消耗的 LLM 调用次数</td></tr>
+        <tr><td><code>extra</code></td><td>扩展字段（如原始步骤号映射 <code>original_steps</code>）</td></tr>
+      </table>
+      <p>参考链接：</p>
+      <ul>
+        <li><a href="https://github.com/harbor-framework/harbor/blob/main/rfcs/0001-trajectory-format.md" target="_blank" rel="noopener">ATIF 规范（Harbor RFC 0001 — Trajectory Format）</a></li>
+        <li><a href="https://harborframework.com/docs/trajectory-format" target="_blank" rel="noopener">Harbor 官方文档 — Agent Trajectory Format</a></li>
+        <li><a href="https://arxiv.org/html/2607.16740v1" target="_blank" rel="noopener">使用 ATIF 表示轨迹的终端 Agent 代码评审研究（arXiv）</a></li>
+      </ul>
+    </div>
+  </details>
 </main>
+
+<script>
+(function () {
+  const $ = (sel) => document.querySelector(sel);
+
+  const msg = $('[data-msg]');
+  const welcome = $('[data-welcome]');
+  const viewer = $('[data-viewer]');
+  const metaBox = $('[data-meta]');
+  const statsBox = $('[data-stats]');
+  const stepsUl = $('[data-steps]');
+  const countNote = $('[data-count-note]');
+  const searchInput = $('[data-search]');
+  const errOnly = $('[data-err-only]');
+  const fileInput = $('[data-file-input]');
+  const pasteBox = $('[data-paste-box]');
+  const pasteInput = $('[data-paste-input]');
+
+  let data = null;
+  let srcFilter = 'all';
+
+  const SRC_LABEL = { system: 'system', user: 'user', agent: 'agent' };
+
+  function showMsg(text, type) {
+    msg.textContent = text;
+    msg.className = 'msg ' + (type || 'is-error');
+    msg.hidden = false;
+  }
+
+  function hideMsg() { msg.hidden = true; }
+
+  // ---------- 解析入口 ----------
+  function consume(obj, label) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+      return showMsg('解析失败：顶层必须是一个 JSON 对象（ATIF 轨迹）。');
+    }
+    if (!Array.isArray(obj.steps) || obj.steps.length === 0) {
+      return showMsg('解析失败：未找到非空的 steps 数组，请确认这是 ATIF 格式轨迹。');
+    }
+    data = obj;
+    hideMsg();
+    welcome.hidden = true;
+    viewer.hidden = false;
+    renderMeta();
+    renderSteps();
+    showMsg('已加载' + (label ? '：' + label : '') + '，共 ' + obj.steps.length + ' 个步骤。', 'is-ok');
+  }
+
+  function parseText(text, label) {
+    try {
+      consume(JSON.parse(text), label);
+    } catch (e) {
+      showMsg('JSON 解析失败：' + e.message);
+    }
+  }
+
+  $('[data-load-sample]').addEventListener('click', () => {
+    hideMsg();
+    fetch('sample.atif.json')
+      .then((r) => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then((obj) => consume(obj, '内置示例'))
+      .catch(() => showMsg('示例加载失败（请通过本地服务器或线上页面访问，或改用「导入 JSON 文件」）。'));
+  });
+
+  $('[data-open-file]').addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => parseText(String(reader.result), f.name);
+    reader.readAsText(f);
+    fileInput.value = '';
+  });
+
+  $('[data-toggle-paste]').addEventListener('click', () => {
+    pasteBox.hidden = !pasteBox.hidden;
+    if (!pasteBox.hidden) pasteInput.focus();
+  });
+
+  $('[data-parse-paste]').addEventListener('click', () => {
+    const text = pasteInput.value.trim();
+    if (!text) return showMsg('请先粘贴 JSON 内容。');
+    parseText(text, '粘贴内容');
+  });
+
+  // 拖拽导入
+  document.addEventListener('dragover', (e) => e.preventDefault());
+  document.addEventListener('drop', (e) => {
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => parseText(String(reader.result), f.name);
+    reader.readAsText(f);
+  });
+
+  // ---------- 渲染工具 ----------
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function highlightJSON(value) {
+    let json;
+    try { json = JSON.stringify(value, null, 2); } catch (e) { json = String(value); }
+    return esc(json).replace(
+      /("(?:\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+      (m) => {
+        let cls = 'j-num';
+        if (m.startsWith('"')) cls = m.trimEnd().endsWith(':') ? 'j-key' : 'j-str';
+        else if (m === 'true' || m === 'false' || m === 'null') cls = 'j-bool';
+        return '<span class="' + cls + '">' + m + '</span>';
+      }
+    );
+  }
+
+  function fmtText(s) {
+    let html = esc(s);
+    // 系统提醒片段弱化显示
+    html = html.replace(/(&lt;system-reminder&gt;[\s\S]*?&lt;\/system-reminder&gt;)/g,
+      '<span class="dim-reminder">$1</span>');
+    return html;
+  }
+
+  function truncId(id) {
+    id = String(id || '');
+    return id.length > 22 ? id.slice(0, 10) + '…' + id.slice(-8) : id;
+  }
+
+  function countResults(steps) {
+    let n = 0, errs = 0;
+    for (const st of steps) {
+      const rs = (st.observation && st.observation.results) || [];
+      for (const r of rs) {
+        n++;
+        if (r.is_error || (r.extra && r.extra.is_error)) errs++;
+      }
+    }
+    return { n, errs };
+  }
+
+  // ---------- 概要 ----------
+  function renderMeta() {
+    const agent = data.agent || {};
+    const ex = data.extra || {};
+    const src = ex.source || {};
+    const rows = [
+      ['Schema', data.schema_version || '未知'],
+      ['Agent', agent.name || '未知'],
+      ['Model', agent.model_name || '未知'],
+      ['Agent 版本', agent.version || '—'],
+      ['Session ID', truncId(data.session_id), true],
+      ['Trajectory ID', truncId(data.trajectory_id), true],
+      ['时间', src.event_time || '—'],
+      ['结束原因', src.stop_reason || '—'],
+      ['数据集', src.dataset || '—'],
+      ['会话状态', src.session_completeness || '—']
+    ];
+    metaBox.innerHTML = rows.map(([k, v, mono]) =>
+      '<div class="meta-item"><div class="meta-k">' + esc(k) + '</div><div class="meta-v' +
+      (mono ? ' mono' : '') + '" title="' + esc(v) + '">' + esc(v) + '</div></div>'
+    ).join('');
+
+    const res = countResults(data.steps);
+    const llm = data.steps.reduce((a, s) => a + (s.llm_call_count || 0), 0);
+    const stats = [
+      ['步骤', data.steps.length, false],
+      ['工具调用', data.steps.reduce((a, s) => a + ((s.tool_calls || []).length), 0), false],
+      ['工具结果', res.n, false],
+      ['错误', res.errs, res.errs > 0],
+      ['LLM 调用', llm, false],
+      ['原始步骤', (src.stats && src.stats.n_steps) || '—', false]
+    ];
+    statsBox.innerHTML = stats.map(([label, v, isErr]) =>
+      '<div class="stat' + (isErr ? ' is-err' : '') + '"><b>' + esc(v) + '</b><span>' + esc(label) + '</span></div>'
+    ).join('');
+  }
+
+  // ---------- 步骤列表 ----------
+  function renderSteps() {
+    stepsUl.innerHTML = '';
+    const tcIds = new Set();
+    for (const st of data.steps) for (const tc of st.tool_calls || []) tcIds.add(tc.tool_call_id);
+
+    for (const st of data.steps) {
+      const li = document.createElement('li');
+      li.className = 'step';
+      const src = String(st.source || 'agent').toLowerCase();
+      li.dataset.src = src;
+
+      const calls = st.tool_calls || [];
+      const results = (st.observation && st.observation.results) || [];
+      const hasErr = results.some((r) => r.is_error || (r.extra && r.extra.is_error));
+      if (hasErr) li.dataset.hasErr = '1';
+
+      const names = [...new Set(calls.map((c) => c.function_name || '?'))];
+      const msgText = String(st.message || '').trim();
+      const preview = msgText.replace(/\s+/g, ' ').slice(0, 90);
+
+      // 头部
+      const head = document.createElement('button');
+      head.type = 'button';
+      head.className = 'step-head';
+      head.innerHTML =
+        '<span class="badge ' + esc(src) + '">' + esc(SRC_LABEL[src] || src) + '</span>' +
+        '<span class="step-id">#' + esc(st.step_id) + '</span>' +
+        (st.llm_call_count ? '<span class="llm-note">LLM×' + esc(st.llm_call_count) + '</span>' : '') +
+        names.map((n) => '<span class="tool-chip">' + esc(n) + '</span>').join('') +
+        (hasErr ? '<span class="badge err">错误</span>' : '') +
+        (preview && !names.length ? '<span class="step-preview">' + esc(preview) + '</span>' : '') +
+        '<span class="step-caret">›</span>';
+      li.appendChild(head);
+
+      // 主体
+      const body = document.createElement('div');
+      body.className = 'step-body';
+      let html = '';
+
+      if (msgText) {
+        html += '<div class="block-label">消息</div>';
+        html += '<pre class="content clamp">' + fmtText(msgText) + '</pre>';
+      }
+
+      for (const tc of calls) {
+        html += '<div class="call-card"><div class="call-head"><span class="fname">' +
+          esc(tc.function_name || '?') + '</span><span class="cid">' + esc(tc.tool_call_id || '') +
+          '</span></div>';
+        html += '<div class="result-block"><div class="block-label">参数</div><pre class="content">' +
+          highlightJSON(tc.arguments !== undefined ? tc.arguments : (tc.input !== undefined ? tc.input : {})) + '</pre>';
+        const paired = results.filter((r) => r.source_call_id === tc.tool_call_id);
+        for (const r of paired) {
+          const isErr = !!(r.is_error || (r.extra && r.extra.is_error));
+          html += '<div class="block-label">结果 <span class="badge ' + (isErr ? 'err' : 'agent') + '">' +
+            (isErr ? 'error' : 'ok') + '</span></div><pre class="content clamp">' + fmtText(r.content ?? '') + '</pre>';
+        }
+        html += '</div></div>';
+      }
+
+      const orphans = results.filter((r) => !tcIds.has(r.source_call_id));
+      if (orphans.length) {
+        html += '<div class="block-label">独立观测结果</div>';
+        for (const r of orphans) {
+          const isErr = !!(r.is_error || (r.extra && r.extra.is_error));
+          html += '<div class="call-card"><div class="call-head"><span class="fname">observation</span>' +
+            '<span class="cid">' + esc(r.source_call_id || '') + '</span><span class="status badge ' +
+            (isErr ? 'err' : 'agent') + '">' + (isErr ? 'error' : 'ok') + '</span></div>' +
+            '<div class="result-block"><pre class="content clamp">' + fmtText(r.content ?? '') + '</pre></div></div>';
+        }
+      }
+
+      body.innerHTML = html || '<p style="color:#9aa1ad;font-size:.82rem">（此步骤无内容）</p>';
+      li.appendChild(body);
+      stepsUl.appendChild(li);
+    }
+
+    // 为溢出的内容块加展开按钮
+    stepsUl.querySelectorAll('pre.content.clamp').forEach((pre) => {
+      requestAnimationFrame(() => {
+        if (pre.scrollHeight > pre.clientHeight + 4) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'expand-btn';
+          btn.textContent = '展开全文';
+          btn.addEventListener('click', () => {
+            const clamped = pre.classList.toggle('clamp');
+            btn.textContent = clamped ? '展开全文' : '收起';
+          });
+          pre.insertAdjacentElement('afterend', btn);
+        }
+      });
+    });
+
+    applyFilter();
+  }
+
+  // 展开收起（事件委托）
+  stepsUl.addEventListener('click', (e) => {
+    const headEl = e.target.closest('.step-head');
+    if (headEl) headEl.parentElement.classList.toggle('open');
+  });
+
+  // ---------- 过滤 ----------
+  function applyFilter() {
+    const q = searchInput.value.trim().toLowerCase();
+    let visible = 0;
+    stepsUl.querySelectorAll('.step').forEach((li) => {
+      const okSrc = srcFilter === 'all' || li.dataset.src === srcFilter;
+      const okErr = !errOnly.checked || li.dataset.hasErr === '1';
+      const okQ = !q || li.textContent.toLowerCase().includes(q);
+      const show = okSrc && okErr && okQ;
+      li.classList.toggle('is-hidden', !show);
+      if (show) visible++;
+    });
+    const total = data ? data.steps.length : 0;
+    countNote.textContent = '显示 ' + visible + ' / ' + total + ' 个步骤';
+  }
+
+  document.querySelectorAll('[data-src-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-src-filter]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      srcFilter = btn.dataset.srcFilter;
+      applyFilter();
+    });
+  });
+  searchInput.addEventListener('input', applyFilter);
+  errOnly.addEventListener('change', applyFilter);
+
+  $('[data-expand-all]').addEventListener('click', () =>
+    stepsUl.querySelectorAll('.step').forEach((li) => li.classList.add('open')));
+  $('[data-collapse-all]').addEventListener('click', () =>
+    stepsUl.querySelectorAll('.step').forEach((li) => li.classList.remove('open')));
+})();
+</script>
 </body>
 </html>
