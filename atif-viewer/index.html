@@ -653,6 +653,8 @@ pre.content .j-bool, pre.content .j-null { color: #b03a52; }
       html = html.replace(/<p class="crumb">.*?<\/p>/, '');
       html = html.replace(/<button[^>]*data-load-sample[^>]*>[\s\S]*?<\/button>/, '');
       html = html.replace(/<button[^>]*data-download-tool[^>]*>[\s\S]*?<\/button>/, '');
+      // 本地版无需「数据不上传」的说明
+      html = html.replace(/所有解析均在浏览器本地完成，数据不会上传。/, '');
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
