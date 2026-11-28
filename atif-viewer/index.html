@@ -495,7 +495,7 @@ pre.content .j-bool, pre.content .j-null { color: #b03a52; }
   <p class="msg" data-msg hidden></p>
 
   <section class="welcome" data-welcome>
-    <p>尚未导入轨迹。可点击上方「加载示例轨迹」体验，或导入本地 <code>.json</code> 轨迹文件（也支持直接拖拽文件到页面）。页面底部的「什么是 ATIF 格式？」附有格式速览与参考链接。</p>
+    <p>尚未导入轨迹。可导入本地 <code>.json</code> 轨迹文件（也支持直接拖拽文件到页面）或粘贴 JSON。页面底部的「什么是 ATIF 格式？」附有格式速览与参考链接。</p>
   </section>
 
   <section data-viewer hidden>
@@ -604,7 +604,7 @@ pre.content .j-bool, pre.content .j-null { color: #b03a52; }
     }
   }
 
-  $('[data-load-sample]').addEventListener('click', () => {
+  $('[data-load-sample]')?.addEventListener('click', () => {
     hideMsg();
     fetch('sample.atif.json')
       .then((r) => {
@@ -615,7 +615,7 @@ pre.content .j-bool, pre.content .j-null { color: #b03a52; }
       .catch(() => showMsg('示例加载失败（请通过本地服务器或线上页面访问，或改用「导入 JSON 文件」）。'));
   });
 
-  $('[data-open-file]').addEventListener('click', () => fileInput.click());
+  $('[data-open-file]')?.addEventListener('click', () => fileInput.click());
 
   fileInput.addEventListener('change', () => {
     const f = fileInput.files[0];
@@ -626,19 +626,19 @@ pre.content .j-bool, pre.content .j-null { color: #b03a52; }
     fileInput.value = '';
   });
 
-  $('[data-toggle-paste]').addEventListener('click', () => {
+  $('[data-toggle-paste]')?.addEventListener('click', () => {
     pasteBox.hidden = !pasteBox.hidden;
     if (!pasteBox.hidden) pasteInput.focus();
   });
 
-  $('[data-parse-paste]').addEventListener('click', () => {
+  $('[data-parse-paste]')?.addEventListener('click', () => {
     const text = pasteInput.value.trim();
     if (!text) return showMsg('请先粘贴 JSON 内容。');
     parseText(text, '粘贴内容');
   });
 
-  // 下载本工具为独立单文件（内联外部样式表，可离线双击打开）
-  $('[data-download-tool]').addEventListener('click', async () => {
+  // 下载本工具为独立单文件：内联外部样式表，并移除仅在线环境可用的入口，可离线双击打开
+  $('[data-download-tool]')?.addEventListener('click', async () => {
     try {
       let html = await (await fetch(location.href)).text();
       const linkTag = html.match(/<link rel="stylesheet" href="[^"]*style\.css">/);
@@ -649,6 +649,10 @@ pre.content .j-bool, pre.content .j-null { color: #b03a52; }
           html = html.replace(linkTag[0], '<style>\n' + css + '\n</style>');
         } catch (e) { /* 样式获取失败时保留原 link 引用 */ }
       }
+      // 移除导出版本中无效的元素：站点导航链接、示例加载按钮、下载按钮自身
+      html = html.replace(/<p class="crumb">.*?<\/p>/, '');
+      html = html.replace(/<button[^>]*data-load-sample[^>]*>[\s\S]*?<\/button>/, '');
+      html = html.replace(/<button[^>]*data-download-tool[^>]*>[\s\S]*?<\/button>/, '');
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -891,11 +895,11 @@ pre.content .j-bool, pre.content .j-null { color: #b03a52; }
   searchInput.addEventListener('input', applyFilter);
   errOnly.addEventListener('change', applyFilter);
 
-  $('[data-expand-all]').addEventListener('click', () => {
+  $('[data-expand-all]')?.addEventListener('click', () => {
     stepsUl.querySelectorAll('.step').forEach((li) => li.classList.add('open'));
     checkVisibleClamps(stepsUl);
   });
-  $('[data-collapse-all]').addEventListener('click', () =>
+  $('[data-collapse-all]')?.addEventListener('click', () =>
     stepsUl.querySelectorAll('.step').forEach((li) => li.classList.remove('open')));
 })();
 </script>
