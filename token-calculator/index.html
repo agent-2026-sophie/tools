@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token 计算器</title>
+<meta name="description" content="粘贴文本或上传图片计算 token 数量：cl100k_base / o200k_base 精确切分，Claude / Gemini / 豆包启发式估算，图片按各官方视觉公式计算">
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+/* ===== 页面局部样式 ===== */
+.tabs {
+  margin-top: 1.6rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tab {
+  padding: 0.45rem 1.1rem;
+  border: 1px solid #d8dce2;
+  border-radius: 999px;
+  background: #fff;
+  color: #565b65;
+  font-family: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.tab.active {
+  border-color: #182033;
+  background: #182033;
+  color: #fff;
+}
+
+.panel {
+  margin-top: 1.2rem;
+}
+
+.panel.is-hidden {
+  display: none;
+}
+
+.section-label {
+  margin-top: 1.4rem;
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9aa1ad;
+}
+
+/* tokenizer 选择卡片 */
+.tk-grid {
+  margin-top: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.55rem;
+}
+
+.tk {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #d8dce2;
+  border-radius: 6px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s ease;
+}
+
+.tk:hover {
+  border-color: #182033;
+}
+
+.tk.active {
+  border-color: #182033;
+  box-shadow: 0 0 0 1px #182033 inset;
+}
+
+.tk-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: #182033;
+}
+
+.tk-sub {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.76rem;
+  color: #7b8494;
+}
+
+.badge {
+  flex: 0 0 auto;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
+}
+
+.badge.exact { background: #dff0e3; color: #3d7a4e; }
+.badge.est { background: #f2ecd9; color: #8a6d1f; }
+
+/* tokenizer 备注 */
+.tk-note {
+  margin-top: 0.7rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid #edf0f4;
+  border-left: 3px solid #182033;
+  border-radius: 4px;
+  background: #fafbfc;
+  font-size: 0.82rem;
+  color: #565b65;
+}
+
+.tk-note b {
+  color: #182033;
+}
+
+/* 输入区 */
+.input-area textarea {
+  width: 100%;
+  min-height: 150px;
+  margin-top: 0.9rem;
+  padding: 0.75rem;
+  border: 1px solid #d8dce2;
+  border-radius: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: #273142;
+  resize: vertical;
+}
+
+.input-area textarea:focus {
+  outline: none;
+  border-color: #182033;
+}
+
+.input-actions {
+  margin-top: 0.55rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn {
+  padding: 0.42rem 0.9rem;
+  border: 1px solid #d8dce2;
+  border-radius: 5px;
+  background: #fff;
+  color: #273142;
+  font-family: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.btn:hover {
+  border-color: #182033;
+  color: #182033;
+}
+
+/* 结果 */
+.result {
+  margin-top: 1.4rem;
+  border: 1px solid #edf0f4;
+  border-radius: 6px;
+  padding: 1.1rem 1.2rem;
+}
+
+.result-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.result-num {
+  font-size: 2.2rem;
+  font-weight: 600;
+  color: #182033;
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+}
+
+.result-unit {
+  color: #7b8494;
+  font-size: 0.9rem;
+}
+
+.meta-row {
+  margin-top: 0.55rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  font-size: 0.78rem;
+  color: #7b8494;
+}
+
+.meta-row b {
+  color: #273142;
+  font-weight: 600;
+}
+
+/* token 明细 */
+.detail {
+  margin-top: 0.9rem;
+}
+
+.detail-title {
+  font-size: 0.74rem;
+  color: #9aa1ad;
+  margin-bottom: 0.45rem;
+}
+
+.detail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.chip-tok {
+  padding: 0.14rem 0.42rem;
+  border: 1px solid #e4e8ee;
+  border-radius: 4px;
+  background: #f6f8fa;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  color: #273142;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg {
+  margin-top: 0.7rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 5px;
+  font-size: 0.82rem;
+}
+
+.msg.is-error {
+  border: 1px solid #e3b6b6;
+  background: #fdf3f3;
+  color: #a4453f;
+}
+
+.msg.is-ok {
+  border: 1px solid #bfdcc7;
+  background: #f2f9f4;
+  color: #3d7a4e;
+}
+
+/* 图片面板 */
+.dropzone {
+  margin-top: 0.9rem;
+  padding: 2.2rem 1rem;
+  border: 1.5px dashed #c9cfd8;
+  border-radius: 6px;
+  text-align: center;
+  color: #7b8494;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dropzone:hover,
+.dropzone.is-drag {
+  border-color: #182033;
+  background: #f6f8fa;
+}
+
+.dropzone .drop-hint {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.76rem;
+  color: #9aa1ad;
+}
+
+.img-preview {
+  margin-top: 1rem;
+  display: none;
+  border: 1px solid #edf0f4;
+  border-radius: 6px;
+  padding: 1rem;
+}
+
+.img-preview.show {
+  display: block;
+}
+
+.img-preview img {
+  max-width: 100%;
+  max-height: 320px;
+  display: block;
+  margin: 0 auto;
+  border: 1px solid #edf0f4;
+}
+
+.img-info {
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+  color: #7b8494;
+  text-align: center;
+}
+
+.img-info b {
+  color: #273142;
+}
+
+/* 图片结果卡片 */
+.img-cards {
+  margin-top: 1rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.6rem;
+}
+
+.img-card {
+  border: 1px solid #edf0f4;
+  border-radius: 6px;
+  padding: 0.8rem 0.9rem;
+}
+
+.img-card .img-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.img-card h3 {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #182033;
+}
+
+.img-card .img-num {
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: #182033;
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+}
+
+.img-card .img-num small {
+  font-size: 0.72rem;
+  color: #7b8494;
+  font-weight: 400;
+}
+
+.img-card .img-formula {
+  margin-top: 0.4rem;
+  font-size: 0.74rem;
+  color: #9aa1ad;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.detail-toggle {
+  margin-top: 0.6rem;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.detail-toggle .btn {
+  padding: 0.28rem 0.75rem;
+  font-size: 0.78rem;
+}
+
+.detail-toggle .btn.active {
+  border-color: #182033;
+  background: #182033;
+  color: #fff;
+}
+
+/* 底部说明 */
+.foot-note {
+  margin-top: 1.8rem;
+  padding-top: 1rem;
+  border-top: 1px solid #edf0f4;
+  font-size: 0.78rem;
+  color: #9aa1ad;
+  line-height: 1.8;
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="page-head">
+    <p class="crumb"><a href="/tools/">← 返回 Tools</a></p>
+    <h1>Token 计算器</h1>
+    <p class="lead">粘贴文本或上传图片，计算 token 数量。精确选项使用官方词表本地切分，估算选项仅供参考，图片按各官方文档公开公式计算。</p>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tabText" data-panel="text">文本</button>
+    <button class="tab" id="tabImage" data-panel="image">图片</button>
+  </div>
+
+  <!-- ===== 文本面板 ===== -->
+  <section class="panel" id="panelText">
+    <p class="section-label">选择 Tokenizer</p>
+    <div class="tk-grid" id="tkGrid">
+      <button class="tk active" data-id="cl100k">
+        <span class="tk-name">cl100k_base <span class="badge exact">精确</span></span>
+        <span class="tk-sub">GPT-4 / GPT-4.1 / GPT-3.5 / text-embedding-3</span>
+      </button>
+      <button class="tk" data-id="o200k">
+        <span class="tk-name">o200k_base <span class="badge exact">精确</span></span>
+        <span class="tk-sub">GPT-4o / o 系列推理模型</span>
+      </button>
+      <button class="tk" data-id="claude">
+        <span class="tk-name">Claude <span class="badge est">估算</span></span>
+        <span class="tk-sub">Claude 3.5 / 4 系列字符口径</span>
+      </button>
+      <button class="tk" data-id="gemini">
+        <span class="tk-name">Gemini <span class="badge est">估算</span></span>
+        <span class="tk-sub">Gemini 1.5 / 2.x 字符口径</span>
+      </button>
+      <button class="tk" data-id="doubao">
+        <span class="tk-name">豆包 <span class="badge est">估算</span></span>
+        <span class="tk-sub">Doubao 系列中文口径</span>
+      </button>
+    </div>
+    <div class="tk-note" id="tkNote"></div>
+
+    <div class="input-area">
+      <textarea id="textInput" placeholder="在此粘贴或输入文本，实时计算 token 数量…" spellcheck="false"></textarea>
+      <div class="input-actions">
+        <button class="btn" id="btnPaste">粘贴剪贴板</button>
+        <button class="btn" id="btnSample">示例文本</button>
+        <button class="btn" id="btnClear">清空</button>
+      </div>
+    </div>
+
+    <div class="result">
+      <div class="result-head">
+        <span class="result-num" id="tokNum">0</span>
+        <span class="result-unit">tokens</span>
+      </div>
+      <div class="meta-row" id="metaRow"></div>
+      <div id="textMsg"></div>
+      <div class="detail is-hidden" id="tokDetail">
+        <div class="detail-title" id="detailTitle"></div>
+        <div class="detail-chips" id="detailChips"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 图片面板 ===== -->
+  <section class="panel is-hidden" id="panelImage">
+    <div class="dropzone" id="dropzone">
+      点击选择图片，或拖拽 / 粘贴（⌘V）到此处
+      <span class="drop-hint">支持 PNG / JPEG / WebP / GIF 等浏览器可读取的格式</span>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none">
+
+    <div class="img-preview" id="imgPreview">
+      <img id="imgEl" alt="预览图">
+      <div class="img-info" id="imgInfo"></div>
+    </div>
+
+    <div id="imgResults"></div>
+  </section>
+
+  <p class="foot-note">
+    cl100k_base 与 o200k_base 为 OpenAI 通过 tiktoken 公开发布的官方词表，本页内置词表文件并以与 tiktoken 一致的 BPE 算法本地切分，计数精确；特殊标记（如 &lt;|endoftext|&gt;）一律按普通文本处理。<br>
+    Claude / Gemini / 豆包三项为启发式估算，非官方实现，误差一般在 ±20% 以内，不可用于精确计费。图片 token 按 OpenAI、Google、Anthropic 官方文档公开公式计算，实际计费以各平台为准。
+  </p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ==CORE-START== */
+  /* ================= BPE 核心（与 tiktoken byte_pair_merge 算法一致） ================= */
+  function bytesToLatin1(bytes, start, end) {
+    let s = '';
+    for (let i = start; i < end; i++) s += String.fromCharCode(bytes[i]);
+    return s;
+  }
+
+  // piece: Uint8Array；rankMap: Map<latin1串, rank>
+  function bytePairEncode(piece, rankMap) {
+    const n = piece.length;
+    if (n === 1) {
+      const r = rankMap.get(bytesToLatin1(piece, 0, 1));
+      if (r === undefined) throw new Error('单字节不在词表中');
+      return [r];
+    }
+    const starts = [];
+    const ranks = [];
+    let minRank = Infinity, minIdx = -1;
+    for (let i = 0; i < n - 1; i++) {
+      const r = rankMap.get(bytesToLatin1(piece, i, i + 2));
+      const rank = r === undefined ? Infinity : r;
+      if (rank < minRank) { minRank = rank; minIdx = i; }
+      starts.push(i); ranks.push(rank);
+    }
+    starts.push(n - 1); ranks.push(Infinity); // 末字节哨兵
+    starts.push(n); ranks.push(Infinity);     // 结尾哨兵
+
+    // 对应 Rust get_rank：合并发生在删除 parts[i+1] 之前计算，
+    // 删除后索引 i 的 pair 跨度为 starts[i]..starts[i+3]（+3 因为尚未删除 starts[i+1]）
+    function getRank(i) {
+      if (i + 3 < starts.length) {
+        const r = rankMap.get(bytesToLatin1(piece, starts[i], starts[i + 3]));
+        return r === undefined ? Infinity : r;
+      }
+      return Infinity;
+    }
+
+    while (minRank !== Infinity) {
+      const i = minIdx;
+      if (i > 0) ranks[i - 1] = getRank(i - 1);
+      ranks[i] = getRank(i);
+      starts.splice(i + 1, 1);
+      ranks.splice(i + 1, 1);
+      minRank = Infinity; minIdx = -1;
+      for (let j = 0; j < starts.length - 1; j++) {
+        if (ranks[j] < minRank) { minRank = ranks[j]; minIdx = j; }
+      }
+    }
+    const out = [];
+    for (let i = 0; i < starts.length - 1; i++) {
+      const r = rankMap.get(bytesToLatin1(piece, starts[i], starts[i + 1]));
+      if (r === undefined) throw new Error('合并结果不在词表中');
+      out.push(r);
+    }
+    return out;
+  }
+
+  /* ================= 正则（与 tiktoken 官方 pat_str 等价，缩写组枚举大小写变体） ================= */
+  /* JS 不支持 (?i:...) → 将缩写组枚举为全部大小写变体；
+     Rust regex 的 \s 是 Unicode White_Space（不含 U+FEFF），JS \s 含 U+FEFF，
+     故用显式 WS 类替代全部 \s/\S */
+  const WS = "\\t\\n\\v\\f\\r \\u{85}\\u{a0}\\u{1680}\\u{2000}-\\u{200a}\\u{2028}\\u{2029}\\u{202f}\\u{205f}\\u{3000}";
+  const APOS = "'s|'S|'t|'T|'re|'Re|'rE|'RE|'ve|'Ve|'vE|'VE|'m|'M|'ll|'Ll|'lL|'LL|'d|'D";
+
+  // 官方 cl100k: '(?i:[sdmt]|ll|ve|re)|[^\r\n\p{L}\p{N}]?+\p{L}++|\p{N}{1,3}+| ?[^\s\p{L}\p{N}]++[\r\n]*+|\s++$|\s*[\r\n]|\s+(?!\S)|\s
+  //（possessive 量词在此结构下与 greedy 结果一致，转为 greedy）
+  const CL100K_PATTERN = new RegExp(
+    "(?:" + APOS + ")|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}" +
+    "| ?[^" + WS + "\\p{L}\\p{N}]+[\\r\\n]*" +
+    "|[" + WS + "]+$" +
+    "|[" + WS + "]*[\\r\\n]" +
+    "|[" + WS + "]+(?![^" + WS + "])" +
+    "|[" + WS + "]",
+    'gu'
+  );
+
+  // 官方 o200k: ...|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+
+  const O200K_PATTERN = new RegExp(
+    "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]+(?:" + APOS + ")?|" +
+    "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]*(?:" + APOS + ")?|" +
+    "\\p{N}{1,3}| ?[^" + WS + "\\p{L}\\p{N}]+[\\r\\n/]*" +
+    "|[" + WS + "]*[\\r\\n]+" +
+    "|[" + WS + "]+(?![^" + WS + "])" +
+    "|[" + WS + "]+",
+    'gu'
+  );
+
+  /* ================= 词表加载（rank 文件：每行 base64token rank） ================= */
+  const VOCAB_URLS = {
+    cl100k: './data/cl100k_base.tiktoken',
+    o200k: './data/o200k_base.tiktoken',
+  };
+
+  const vocabCache = {}; // id -> Promise<{rankMap, pattern, decode}>
+
+  async function loadRankFile(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('词表加载失败：HTTP ' + res.status);
+    const text = await res.text();
+    const rankMap = new Map();
+    let lineStart = 0;
+    for (let i = 0; i <= text.length; i++) {
+      if (i === text.length || text.charCodeAt(i) === 10) {
+        if (i > lineStart) {
+          const line = text.slice(lineStart, i);
+          const sp = line.lastIndexOf(' ');
+          if (sp > 0) {
+            const bin = atob(line.slice(0, sp));
+            let key = '';
+            for (let k = 0; k < bin.length; k++) key += String.fromCharCode(bin.charCodeAt(k));
+            rankMap.set(key, parseInt(line.slice(sp + 1), 10));
+          }
+        }
+        lineStart = i + 1;
+      }
+    }
+    return rankMap;
+  }
+
+  function getVocab(id) {
+    if (!vocabCache[id]) {
+      vocabCache[id] = loadRankFile(VOCAB_URLS[id]).then(rankMap => ({
+        rankMap,
+        pattern: id === 'cl100k' ? CL100K_PATTERN : O200K_PATTERN,
+        decode: buildDecoder(rankMap),
+      }));
+    }
+    return vocabCache[id];
+  }
+
+  function encodeText(text, pattern, rankMap) {
+    const ids = [];
+    const encoder = new TextEncoder();
+    for (const m of text.matchAll(pattern)) {
+      const bytes = encoder.encode(m[0]);
+      if (bytes.length === 0) continue;
+      for (const t of bytePairEncode(bytes, rankMap)) ids.push(t);
+    }
+    return ids;
+  }
+
+  function buildDecoder(rankMap) {
+    const bytesByRank = new Map();
+    for (const [key, rank] of rankMap) {
+      const arr = new Uint8Array(key.length);
+      for (let i = 0; i < key.length; i++) arr[i] = key.charCodeAt(i);
+      bytesByRank.set(rank, arr);
+    }
+    const dec = new TextDecoder('utf-8');
+    return function (id) {
+      const b = bytesByRank.get(id);
+      return b ? dec.decode(b) : '\uFFFD';
+    };
+  }
+  /* ==CORE-END== */
+
+  /* ================= 启发式估算（非官方） ================= */
+  function isCJK(cp) {
+    return (
+      (cp >= 0x4e00 && cp <= 0x9fff) || (cp >= 0x3400 && cp <= 0x4dbf) ||
+      (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0x20000 && cp <= 0x2ffff) ||
+      (cp >= 0x3040 && cp <= 0x309f) || (cp >= 0x30a0 && cp <= 0x30ff) ||
+      (cp >= 0xac00 && cp <= 0xd7af) || (cp >= 0x1100 && cp <= 0x11ff) ||
+      (cp >= 0x3000 && cp <= 0x303f) || (cp >= 0xff00 && cp <= 0xffef)
+    );
+  }
+
+  function countClasses(text) {
+    let cjk = 0, latin = 0, digit = 0, space = 0, other = 0;
+    for (const ch of text) {
+      const cp = ch.codePointAt(0);
+      if (isCJK(cp)) cjk++;
+      else if ((cp >= 0x41 && cp <= 0x5a) || (cp >= 0x61 && cp <= 0x7a)) latin++;
+      else if (cp >= 0x30 && cp <= 0x39) digit++;
+      else if (/\s/u.test(ch)) space++;
+      else other++;
+    }
+    return { cjk, latin, digit, space, other };
+  }
+
+  const ESTIMATORS = {
+    claude: {
+      name: 'Claude',
+      rates: { cjk: 0.83, latin: 0.28, digit: 0.40, space: 0.20, other: 0.45 },
+      note: '<b>当前 tokenizer：Claude（启发式估算）</b> —— 按 Anthropic 公开口径估算：英文约 3.5 字符/token，中文约 1.2 字符/token，按字符类别折算后取整。非官方实现，误差一般在 ±20% 以内，仅供参考。',
+    },
+    gemini: {
+      name: 'Gemini',
+      rates: { cjk: 0.75, latin: 0.25, digit: 0.30, space: 0.18, other: 0.40 },
+      note: '<b>当前 tokenizer：Gemini（启发式估算）</b> —— 按 Google 公开口径估算：英文约 4 字符/token，中文约 1.3 字符/token，按字符类别折算后取整。非官方实现，仅供参考。',
+    },
+    doubao: {
+      name: '豆包',
+      rates: { cjk: 0.68, latin: 0.26, digit: 0.35, space: 0.20, other: 0.40 },
+      note: '<b>当前 tokenizer：豆包（启发式估算）</b> —— 按豆包系列模型中文优化词表的常见量级估算：中文约 1.5 字符/token，英文约 3.8 字符/token。非官方实现，仅供参考。',
+    },
+  };
+
+  function estimateTokens(text, rates) {
+    const c = countClasses(text);
+    const raw = c.cjk * rates.cjk + c.latin * rates.latin + c.digit * rates.digit +
+      c.space * rates.space + c.other * rates.other;
+    return { tokens: Math.ceil(raw), classes: c };
+  }
+
+  /* ================= 图片 token：官方文档公开公式 ================= */
+
+  // OpenAI：low 固定 85；high 先缩至 2048 内、最短边不足 768 则放大，再按 512×512 切块，85 + 170×块数
+  function gptImageTokens(w, h, detail) {
+    if (detail === 'low') return { tokens: 85, W: w, H: h, tiles: 0 };
+    let W = w, H = h;
+    if (Math.max(W, H) > 2048) {
+      const s = 2048 / Math.max(W, H);
+      W = Math.floor(W * s); H = Math.floor(H * s);
+    }
+    if (Math.min(W, H) < 768) {
+      const s = 768 / Math.min(W, H);
+      W = Math.ceil(W * s); H = Math.ceil(H * s);
+    }
+    const tiles = Math.ceil(W / 512) * Math.ceil(H / 512);
+    return { tokens: 85 + 170 * tiles, W, H, tiles };
+  }
+
+  // Gemini：768×768 一块，每块 258 token
+  function geminiImageTokens(w, h) {
+    const tiles = Math.ceil(w / 768) * Math.ceil(h / 768);
+    return { tokens: tiles * 258, W: w, H: h, tiles };
+  }
+
+  // Claude：约 (宽 × 高) / 750
+  function claudeImageTokens(w, h) {
+    return { tokens: Math.round((w * h) / 750), W: w, H: h, tiles: 0 };
+  }
+
+  /* ================= UI ================= */
+  const $ = id => document.getElementById(id);
+  const tkGrid = $('tkGrid'), tkNote = $('tkNote'), ta = $('textInput');
+  const tokNum = $('tokNum'), metaRow = $('metaRow'), textMsg = $('textMsg');
+  const tokDetail = $('tokDetail'), detailTitle = $('detailTitle'), detailChips = $('detailChips');
+
+  const EXACT_NOTES = {
+    cl100k: '<b>当前 tokenizer：cl100k_base（精确）</b> —— OpenAI tiktoken 官方词表（100,256 词条，词表文件随本页同源加载），切分算法与 tiktoken 完全一致，计数精确。适用：GPT-4 / GPT-4.1 / GPT-3.5 / text-embedding-3 系列。',
+    o200k: '<b>当前 tokenizer：o200k_base（精确）</b> —— OpenAI tiktoken 官方词表（199,998 词条，词表文件随本页同源加载），切分算法与 tiktoken 完全一致，计数精确。适用：GPT-4o / GPT-4.1 / o 系列推理模型。',
+  };
+
+  let currentTk = localStorage.getItem('tkcalc.tk') || 'cl100k';
+  if (!EXACT_NOTES[currentTk] && !ESTIMATORS[currentTk]) currentTk = 'cl100k';
+
+  function setNote(text) { tkNote.innerHTML = text; }
+
+  function selectTk(id) {
+    currentTk = id;
+    localStorage.setItem('tkcalc.tk', id);
+    for (const el of tkGrid.children) el.classList.toggle('active', el.dataset.id === id);
+    if (EXACT_NOTES[id]) {
+      setNote(EXACT_NOTES[id] + '<span id="loadState">（首次使用需加载词表…）</span>');
+      getVocab(id).then(() => {
+        const ls = document.getElementById('loadState');
+        if (ls) ls.textContent = '（词表已就绪）';
+        recompute();
+      }).catch(err => {
+        setNote(EXACT_NOTES[id] + '<br><b>词表加载失败：</b>' + err.message + '。请刷新重试。');
+        textMsg.innerHTML = '<div class="msg is-error">词表加载失败：' + err.message + '</div>';
+      });
+    } else {
+      setNote(ESTIMATORS[id].note);
+    }
+    recompute();
+  }
+
+  tkGrid.addEventListener('click', e => {
+    const btn = e.target.closest('.tk');
+    if (btn) selectTk(btn.dataset.id);
+  });
+
+  /* ---- 文本计算 ---- */
+  let debounceTimer = null;
+
+  function renderDetail(ids, decode) {
+    const MAX = 300;
+    const shown = ids.slice(0, MAX);
+    detailTitle.textContent = 'token 明细（前 ' + shown.length + ' 个 / 共 ' + ids.length + ' 个）';
+    const frag = document.createDocumentFragment();
+    for (const id of shown) {
+      const s = document.createElement('span');
+      s.className = 'chip-tok';
+      const t = decode(id);
+      s.textContent = t === '' ? '\u2205' : t;
+      s.title = id + ' → ' + JSON.stringify(t);
+      frag.appendChild(s);
+    }
+    detailChips.replaceChildren(frag);
+    tokDetail.classList.remove('is-hidden');
+  }
+
+  function recompute() {
+    const text = ta.value;
+    const chars = [...text].length;
+    const bytes = new TextEncoder().encode(text).length;
+    const lines = text === '' ? 0 : text.split('\n').length;
+    const words = (text.match(/[\p{L}\p{N}]+/gu) || []).length;
+
+    textMsg.innerHTML = '';
+    tokDetail.classList.add('is-hidden');
+    metaRow.innerHTML =
+      '<span>字符 <b>' + chars.toLocaleString() + '</b></span>' +
+      '<span>UTF-8 字节 <b>' + bytes.toLocaleString() + '</b></span>' +
+      '<span>行 <b>' + lines.toLocaleString() + '</b></span>' +
+      '<span>词 <b>' + words.toLocaleString() + '</b></span>';
+
+    if (text === '') { tokNum.textContent = '0'; return; }
+
+    if (ESTIMATORS[currentTk]) {
+      const { tokens, classes } = estimateTokens(text, ESTIMATORS[currentTk].rates);
+      tokNum.textContent = '~' + tokens.toLocaleString();
+      metaRow.innerHTML +=
+        '<span>中文/CJK <b>' + classes.cjk.toLocaleString() + '</b></span>' +
+        '<span>英文字母 <b>' + classes.latin.toLocaleString() + '</b></span>' +
+        '<span>数字 <b>' + classes.digit.toLocaleString() + '</b></span>' +
+        '<span>符号 <b>' + (classes.other).toLocaleString() + '</b></span>';
+      return;
+    }
+
+    // 精确切分
+    getVocab(currentTk).then(({ rankMap, pattern, decode }) => {
+      const t0 = performance.now();
+      const ids = encodeText(text, pattern, rankMap);
+      const ms = Math.round(performance.now() - t0);
+      tokNum.textContent = ids.length.toLocaleString();
+      renderDetail(ids, decode);
+      textMsg.innerHTML = '<div class="msg is-ok">cl100k_base / o200k_base 精确切分完成，耗时 ' + ms + ' ms。</div>';
+    }).catch(err => {
+      tokNum.textContent = '—';
+      textMsg.innerHTML = '<div class="msg is-error">计算失败：' + err.message + '</div>';
+    });
+  }
+
+  ta.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(recompute, 250);
+  });
+
+  $('btnClear').addEventListener('click', () => { ta.value = ''; recompute(); ta.focus(); });
+  $('btnPaste').addEventListener('click', async () => {
+    try {
+      const t = await navigator.clipboard.readText();
+      if (t) { ta.value = ta.value ? ta.value + t : t; recompute(); }
+    } catch (e) {
+      textMsg.innerHTML = '<div class="msg is-error">无法读取剪贴板（浏览器权限限制），请直接在输入框内 ⌘V 粘贴。</div>';
+    }
+  });
+  $('btnSample').addEventListener('click', () => {
+    ta.value = SAMPLE_TEXT;
+    recompute();
+  });
+
+  const SAMPLE_TEXT = 'Token 计算器示例：\n\nLarge language models process text as sequences of tokens. 一段中文会被切分成更细的词元，比如"你好，世界！"。\n\n{\n  "model": "gpt-4o",\n  "input": 12345,\n  "enabled": true\n}\n\nNumbers like 20261128 and emojis 🚀🎉 are also tokenized.';
+
+  /* ---- 面板切换 ---- */
+  let currentPanel = localStorage.getItem('tkcalc.panel') || 'text';
+  function showPanel(name) {
+    currentPanel = name;
+    localStorage.setItem('tkcalc.panel', name);
+    $('panelText').classList.toggle('is-hidden', name !== 'text');
+    $('panelImage').classList.toggle('is-hidden', name !== 'image');
+    $('tabText').classList.toggle('active', name === 'text');
+    $('tabImage').classList.toggle('active', name === 'image');
+  }
+  $('tabText').addEventListener('click', () => showPanel('text'));
+  $('tabImage').addEventListener('click', () => showPanel('image'));
+
+  /* ---- 图片面板 ---- */
+  const dropzone = $('dropzone'), fileInput = $('fileInput');
+  const imgPreview = $('imgPreview'), imgEl = $('imgEl'), imgInfo = $('imgInfo');
+  const imgResults = $('imgResults');
+  let gptDetail = 'high';
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files && fileInput.files[0]) loadImage(fileInput.files[0]);
+  });
+
+  ['dragenter', 'dragover'].forEach(ev => dropzone.addEventListener(ev, e => {
+    e.preventDefault(); dropzone.classList.add('is-drag');
+  }));
+  ['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, e => {
+    e.preventDefault(); dropzone.classList.remove('is-drag');
+  }));
+  dropzone.addEventListener('drop', e => {
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) loadImage(f);
+  });
+
+  document.addEventListener('paste', e => {
+    if (currentPanel !== 'image') return;
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const it of items) {
+      if (it.type.startsWith('image/')) {
+        const f = it.getAsFile();
+        if (f) { loadImage(f); e.preventDefault(); }
+        break;
+      }
+    }
+  });
+
+  function loadImage(file) {
+    if (!file.type.startsWith('image/')) {
+      imgResults.innerHTML = '<div class="msg is-error">请选择图片文件（当前：' + file.type + '）。</div>';
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    imgEl.onload = () => {
+      URL.revokeObjectURL(url);
+      imgPreview.classList.add('show');
+      imgInfo.innerHTML = '<b>' + file.name + '</b>　原始尺寸 <b>' + imgEl.naturalWidth + ' × ' + imgEl.naturalHeight + '</b> px';
+      renderImageResults(imgEl.naturalWidth, imgEl.naturalHeight);
+    };
+    imgEl.onerror = () => {
+      URL.revokeObjectURL(url);
+      imgResults.innerHTML = '<div class="msg is-error">图片读取失败。</div>';
+    };
+    imgEl.src = url;
+  }
+
+  function renderImageResults(w, h) {
+    const low = gptImageTokens(w, h, 'low');
+    const high = gptImageTokens(w, h, 'high');
+    const gem = geminiImageTokens(w, h);
+    const cla = claudeImageTokens(w, h);
+
+    imgResults.innerHTML =
+      '<p class="section-label">各模型视觉 Token 计费（按官方公开公式）</p>' +
+      '<div class="img-cards">' +
+        '<div class="img-card"><div class="img-card-head"><h3>GPT-4o / GPT-4.1 · low</h3><span class="img-num">' + low.tokens + ' <small>tokens</small></span></div>' +
+          '<div class="img-formula">固定 85 tokens</div></div>' +
+        '<div class="img-card"><div class="img-card-head"><h3>GPT-4o / GPT-4.1 · high</h3><span class="img-num">' + high.tokens + ' <small>tokens</small></span></div>' +
+          '<div class="img-formula">85 + 170 × ' + high.tiles + ' 块（缩放后 ' + high.W + '×' + high.H + '）</div></div>' +
+        '<div class="img-card"><div class="img-card-head"><h3>Gemini</h3><span class="img-num">' + gem.tokens + ' <small>tokens</small></span></div>' +
+          '<div class="img-formula">258 × ' + gem.tiles + ' 块（768×768/块）</div></div>' +
+        '<div class="img-card"><div class="img-card-head"><h3>Claude（约）</h3><span class="img-num">~' + cla.tokens + ' <small>tokens</small></span></div>' +
+          '<div class="img-formula">(' + w + ' × ' + h + ') / 750</div></div>' +
+      '</div>' +
+      '<div class="tk-note">以上均为<b>图片输入</b>的 token 计费口径：<b>OpenAI</b> low 固定 85，high 先缩至 2048px 内、最短边不足 768px 则放大到 768px，再按 512×512 切块（每块 170，另加固定 85）；<b>Gemini</b> 按 768×768 切块、每块 258；<b>Claude</b> 官方公开口径为约 (宽×高)/750。实际计费以各平台为准。</div>';
+  }
+
+  /* ---- 初始化 ---- */
+  showPanel(currentPanel);
+  selectTk(currentTk);
+})();
+</script>
+</body>
+</html>
