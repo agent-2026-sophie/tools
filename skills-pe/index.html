@@ -438,7 +438,6 @@
 .res-note { margin-top: 0.45rem; font-size: 0.84rem; color: #565b65; line-height: 1.7; overflow-wrap: anywhere; }
 
 /* 文件夹文件树 */
-.sp-files { margin-top: 0.65rem; }
 .folder-label { font-size: 0.76rem; color: #9aa1ad; margin-bottom: 0.3rem; }
 .file-tree {
   list-style: none;
@@ -456,6 +455,39 @@
 .ft-file a { color: #3c4454; text-decoration: none; }
 .ft-file a:hover { color: #182033; text-decoration: underline; }
 .ft-size { color: #9aa1ad; font-size: 0.7rem; margin-left: 0.4rem; }
+
+/* 文件浏览器（folder Skill 卡片内：左文件导航 + 右内容渲染） */
+.sp-explorer { display: flex; margin-top: 0.65rem; border: 1px solid #e4e8ee; border-radius: 5px; overflow: hidden; background: #fff; }
+.sp-ex-files { width: 240px; flex-shrink: 0; border-right: 1px solid #e4e8ee; overflow: auto; max-height: 460px; background: #fbfcfd; padding: 0.55rem 0; }
+.sp-ex-dir { color: #565b65; font-weight: 600; font-size: 0.76rem; padding: 0.35rem 0.75rem 0.15rem; }
+.sp-ex-file {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;
+  width: 100%; text-align: left; background: none; border: none; cursor: pointer;
+  font: inherit; font-size: 0.78rem; color: #3c4454; padding: 0.28rem 0.75rem 0.28rem 1.15rem;
+}
+.sp-ex-file:hover { background: #eef1f6; }
+.sp-ex-file.active { background: #182033; color: #fff; }
+.sp-ex-file.active .ft-size { color: #c8cdd6; }
+.sp-ex-file.is-root { padding-left: 0.75rem; }
+.sp-ex-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-ex-content { flex: 1; min-width: 0; display: flex; flex-direction: column; max-height: 460px; }
+.sp-ex-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.9rem; border-bottom: 1px solid #e4e8ee; background: #fbfcfd; flex-shrink: 0; }
+.sp-ex-path { flex: 1; min-width: 0; font-size: 0.78rem; font-weight: 600; color: #182033; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-ex-body { flex: 1; overflow: auto; padding: 0.9rem 1.1rem; font-size: 0.84rem; color: #3c4454; }
+.sp-ex-body pre { background: #f4f6fa; border: 1px solid #e4e8ee; border-radius: 5px; padding: 0.7rem 0.85rem; overflow: auto; font-size: 0.76rem; line-height: 1.55; white-space: pre; }
+.sp-ex-empty { color: #9aa1ad; font-size: 0.78rem; }
+@media (max-width: 680px) {
+  .sp-explorer { flex-direction: column; }
+  .sp-ex-files { width: 100%; max-height: 180px; border-right: none; border-bottom: 1px solid #e4e8ee; }
+}
+
+/* 文件编辑弹窗 */
+.fe-path { font-size: 0.76rem; color: #565b65; margin: -0.6rem 0 0.8rem; font-family: "SFMono-Regular", Consolas, Menlo, monospace; word-break: break-all; }
+.fe-text {
+  width: 100%; min-height: 340px; box-sizing: border-box;
+  font-family: "SFMono-Regular", Consolas, Menlo, monospace; font-size: 0.8rem; line-height: 1.5;
+  border: 1px solid #d8dce2; border-radius: 5px; padding: 0.65rem 0.75rem; color: #182033; resize: vertical;
+}
 </style>
 </head>
 <body>
@@ -549,6 +581,19 @@
 </div>
 
 <!-- ===== 删除确认弹窗 ===== -->
+<div class="overlay is-hidden" id="ovFileEditor">
+  <div class="dialog editor">
+    <h2>编辑文件</h2>
+    <p class="fe-path" id="fePath"></p>
+    <textarea class="fe-text" id="feText" spellcheck="false"></textarea>
+    <div id="feMsg"></div>
+    <div class="dialog-actions">
+      <button class="btn" id="btnFeCancel">取消</button>
+      <button class="btn btn-primary" id="btnFeSave">保存</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay is-hidden" id="ovConfirm">
   <div class="dialog">
     <h2>确认删除</h2>
@@ -885,6 +930,62 @@
     return out;
   }
 
+  /* ================= zip 打包下载（stored 无压缩，零依赖） ================= */
+  var CRC_TABLE = (function () {
+    var t = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c;
+    }
+    return t;
+  })();
+
+  function crc32(bytes) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function u16le(v) {
+    var b = new Uint8Array(2);
+    b[0] = v & 0xFF; b[1] = (v >>> 8) & 0xFF;
+    return b;
+  }
+
+  function u32le(v) {
+    var b = new Uint8Array(4);
+    b[0] = v & 0xFF; b[1] = (v >>> 8) & 0xFF; b[2] = (v >>> 16) & 0xFF; b[3] = (v >>> 24) & 0xFF;
+    return b;
+  }
+
+  // files: [{path, bytes}] → zip Blob（method 0 = stored，无压缩）
+  function buildZipBlob(files) {
+    var enc = new TextEncoder();
+    var parts = [];
+    var central = [];
+    var offset = 0;
+    files.forEach(function (f) {
+      var name = enc.encode(f.path);
+      var crc = crc32(f.bytes);
+      // Local File Header
+      parts.push(u32le(0x04034b50), u16le(20), u16le(0), u16le(0), u16le(0), u16le(0x21),
+        u32le(crc), u32le(f.bytes.length), u32le(f.bytes.length), u16le(name.length), u16le(0),
+        name, f.bytes);
+      // Central Directory entry
+      central.push(u32le(0x02014b50), u16le(20), u16le(20), u16le(0), u16le(0), u16le(0), u16le(0x21),
+        u32le(crc), u32le(f.bytes.length), u32le(f.bytes.length), u16le(name.length), u16le(0),
+        u16le(0), u16le(0), u16le(0), u32le(0), u32le(offset), name);
+      offset += 30 + name.length + f.bytes.length;
+    });
+    var cdSize = central.reduce(function (s, b) { return s + b.length; }, 0);
+    parts.push.apply(parts, central);
+    // End of Central Directory
+    parts.push(u32le(0x06054b50), u16le(0), u16le(0), u16le(files.length), u16le(files.length),
+      u32le(cdSize), u32le(offset), u16le(0));
+    return new Blob(parts, { type: 'application/zip' });
+  }
+
   /* ================= 文件树渲染 / 小工具 ================= */
   function fmtSize(n) {
     if (n == null) return '';
@@ -1202,9 +1303,9 @@
     head.appendChild(meta);
     card.appendChild(head);
 
-    // 正文：Markdown 渲染（懒加载）；Resources 卡片无正文
+    // 正文：Markdown 渲染（懒加载）；Resources 卡片与 folder Skill（自带浏览器）无正文
     var body = null;
-    if (kind !== 'resources') {
+    if (kind !== 'resources' && entry.type !== 'folder') {
       body = document.createElement('div');
       body.className = 'md-body clamped';
       body.textContent = '加载中…';
@@ -1245,6 +1346,9 @@
         note.textContent = entry.note;
         card.appendChild(note);
       }
+    } else if (entry.type === 'folder') {
+      // 文件夹 Skill：左侧文件导航 + 右侧内容渲染的文件浏览器
+      card.appendChild(buildExplorer(entry));
     } else {
       var toggleBtn = document.createElement('button');
       toggleBtn.className = 'btn btn-sm';
@@ -1252,18 +1356,6 @@
       toggleBtn.textContent = '展开';
       toggleBtn.classList.add('is-hidden'); // 内容加载后再决定是否显示
       foot.appendChild(toggleBtn);
-
-      // 文件夹 Skill：展示文件树，每个文件可单独下载
-      if (entry.type === 'folder') {
-        var filesWrap = document.createElement('div');
-        filesWrap.className = 'sp-files';
-        var flabel = document.createElement('div');
-        flabel.className = 'folder-label';
-        flabel.textContent = '文件夹内容 · ' + (entry.files ? entry.files.length : 0) + ' 个文件';
-        filesWrap.appendChild(flabel);
-        renderTree(filesWrap, entry.files || [], 'content/' + entry.base + '/');
-        card.appendChild(filesWrap);
-      }
 
       loadMD(entry.file).then(function (src) {
         body.innerHTML = mdRender(src, { demoteH1: true });
@@ -1291,6 +1383,12 @@
         dl.download = entry.slug + '.md';
         dl.textContent = '下载 .md';
         foot.appendChild(dl);
+      } else {
+        var zipBtn = document.createElement('button');
+        zipBtn.className = 'btn btn-sm';
+        zipBtn.dataset.act = 'zip';
+        zipBtn.textContent = '📦 下载 zip';
+        foot.appendChild(zipBtn);
       }
     }
 
@@ -1310,6 +1408,233 @@
     card.appendChild(foot);
 
     return card;
+  }
+
+  /* ================= 文件浏览器（folder Skill） ================= */
+  var exCache = new Map(); // 'skills/<slug>/<path>' → Promise<ArrayBuffer>
+
+  function fetchFileText(entry, path) {
+    var key = entry.base + '/' + path;
+    if (!exCache.has(key)) {
+      exCache.set(key, fetch('content/' + entry.base + '/' + path, { cache: 'no-cache' }).then(function (res) {
+        if (!res.ok) throw new Error('加载失败（' + res.status + '）');
+        return res.arrayBuffer();
+      }));
+    }
+    return exCache.get(key);
+  }
+
+  function isProbablyBinary(bytes) {
+    if (bytes.length > 2 * 1024 * 1024) return true;
+    var probe = Math.min(bytes.length, 8000);
+    for (var i = 0; i < probe; i++) if (bytes[i] === 0) return true;
+    return false;
+  }
+
+  function buildExplorer(entry) {
+    var ex = document.createElement('div');
+    ex.className = 'sp-explorer';
+
+    var listWrap = document.createElement('div');
+    listWrap.className = 'sp-ex-files';
+    var contentWrap = document.createElement('div');
+    contentWrap.className = 'sp-ex-content';
+    var head = document.createElement('div');
+    head.className = 'sp-ex-head';
+    var headPath = document.createElement('span');
+    headPath.className = 'sp-ex-path';
+    var headActs = document.createElement('div');
+    headActs.style.cssText = 'display:flex;gap:0.45rem;flex-shrink:0;';
+    var bodyEl = document.createElement('div');
+    bodyEl.className = 'sp-ex-body';
+    head.appendChild(headPath);
+    head.appendChild(headActs);
+    contentWrap.appendChild(head);
+    contentWrap.appendChild(bodyEl);
+    ex.appendChild(listWrap);
+    ex.appendChild(contentWrap);
+
+    // 文件列表：按顶层目录分组（排序规则同 renderTree）
+    var files = entry.files || [];
+    var byDir = {};
+    files.forEach(function (f) {
+      var i = f.path.indexOf('/');
+      var d = i === -1 ? '' : f.path.slice(0, i);
+      (byDir[d] = byDir[d] || []).push(f);
+    });
+    var dirs = Object.keys(byDir).sort(function (a, b) {
+      if (!a) return -1;
+      if (!b) return 1;
+      return a.localeCompare(b);
+    });
+    var btnByPath = {};
+    dirs.forEach(function (d) {
+      if (d) {
+        var dEl = document.createElement('div');
+        dEl.className = 'sp-ex-dir';
+        dEl.textContent = d + '/';
+        listWrap.appendChild(dEl);
+      }
+      byDir[d].slice().sort(function (a, b) { return a.path.localeCompare(b.path); }).forEach(function (f) {
+        var name = d ? f.path.slice(d.length + 1) : f.path;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sp-ex-file' + (d ? '' : ' is-root');
+        var nm = document.createElement('span');
+        nm.className = 'sp-ex-name';
+        nm.textContent = name;
+        var sz = document.createElement('span');
+        sz.className = 'ft-size';
+        sz.textContent = fmtSize(f.size);
+        btn.appendChild(nm);
+        btn.appendChild(sz);
+        btn.addEventListener('click', function () { selectFile(f.path); });
+        btnByPath[f.path] = btn;
+        listWrap.appendChild(btn);
+      });
+    });
+
+    function renderHeadActs(path, canEdit) {
+      headActs.innerHTML = '';
+      if (state.editMode && canEdit) {
+        var eb = document.createElement('button');
+        eb.className = 'btn btn-sm';
+        eb.textContent = '✏️ 编辑';
+        eb.addEventListener('click', function () { openFileEditor(entry, path); });
+        headActs.appendChild(eb);
+      }
+      var da = document.createElement('a');
+      da.className = 'btn btn-sm';
+      da.href = encodeURI('content/' + entry.base + '/' + path);
+      da.download = path.split('/').pop();
+      da.textContent = '⬇ 下载';
+      headActs.appendChild(da);
+    }
+
+    async function selectFile(path) {
+      Object.keys(btnByPath).forEach(function (p) { btnByPath[p].classList.toggle('active', p === path); });
+      headPath.textContent = entry.base + '/' + path;
+      bodyEl.textContent = '加载中…';
+      renderHeadActs(path, false);
+      try {
+        var bytes = new Uint8Array(await fetchFileText(entry, path));
+        if (isProbablyBinary(bytes)) {
+          bodyEl.innerHTML = '';
+          var tip = document.createElement('p');
+          tip.className = 'sp-ex-empty';
+          tip.textContent = '该文件为二进制或超过 2MB，请点击右上角「⬇ 下载」查看。';
+          bodyEl.appendChild(tip);
+          return;
+        }
+        var text = new TextDecoder().decode(bytes);
+        if (/\.md$/i.test(path)) {
+          bodyEl.innerHTML = mdRender(text, { demoteH1: true });
+        } else {
+          bodyEl.innerHTML = '';
+          var pre = document.createElement('pre');
+          var code = document.createElement('code');
+          code.textContent = text;
+          pre.appendChild(code);
+          bodyEl.appendChild(pre);
+        }
+        renderHeadActs(path, true);
+      } catch (e) {
+        bodyEl.textContent = '预览加载失败：' + e.message;
+      }
+    }
+
+    selectFile(entry.entry || 'SKILL.md');
+    return ex;
+  }
+
+  /* ================= 文件编辑弹窗（folder 内单文件） ================= */
+  var feCtx = null;
+
+  function showFeMsg(text, isErr) {
+    var el = $('feMsg');
+    el.innerHTML = '';
+    if (!text) return;
+    var div = document.createElement('div');
+    div.className = 'msg ' + (isErr ? 'is-error' : 'is-ok');
+    div.textContent = text;
+    el.appendChild(div);
+  }
+
+  async function openFileEditor(entry, path) {
+    feCtx = { entry: entry, path: path };
+    $('fePath').textContent = 'skills-pe/content/' + entry.base + '/' + path;
+    $('feText').value = '';
+    showFeMsg('');
+    $('ovFileEditor').classList.remove('is-hidden');
+    try {
+      var buf = await fetchFileText(entry, path);
+      if (feCtx && feCtx.entry === entry && feCtx.path === path) {
+        $('feText').value = new TextDecoder().decode(new Uint8Array(buf));
+      }
+    } catch (e) {
+      showFeMsg('内容加载失败：' + e.message, true);
+    }
+  }
+
+  $('btnFeCancel').addEventListener('click', function () {
+    $('ovFileEditor').classList.add('is-hidden');
+    feCtx = null;
+  });
+
+  $('btnFeSave').addEventListener('click', async function () {
+    if (!feCtx) return;
+    if (!state.editMode || !state.token) { showFeMsg('编辑模式已失效，请重新输入秘钥', true); return; }
+    var content = $('feText').value;
+    var entry = feCtx.entry, path = feCtx.path;
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = '保存中…';
+    showFeMsg('');
+    try {
+      var full = DATA + '/' + entry.base + '/' + path;
+      var sha = await getFileSha(full);
+      await putFile(full, content, 'skills-pe: 更新文件 ' + entry.base + '/' + path, sha);
+      exCache.delete(entry.base + '/' + path);
+      if (path === (entry.entry || 'SKILL.md')) {
+        mdText.set(entry.file, content);
+        mdCache.set(entry.file, Promise.resolve(content));
+      }
+      $('ovFileEditor').classList.add('is-hidden');
+      feCtx = null;
+      showMsg('ok', '文件已保存（' + path + '），GitHub Pages 部署中，约 1 分钟后生效。');
+      renderAll();
+    } catch (e) {
+      showFeMsg('保存失败：' + e.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '保存';
+    }
+  });
+
+  async function downloadFolderZip(entry, btn) {
+    var files = entry.files || [];
+    var orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '打包中…';
+    try {
+      var bufs = await Promise.all(files.map(function (f) { return fetchFileText(entry, f.path); }));
+      var packed = files.map(function (f, i) {
+        return { path: entry.slug + '/' + f.path, bytes: new Uint8Array(bufs[i]) };
+      });
+      var url = URL.createObjectURL(buildZipBlob(packed));
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = entry.slug + '.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    } catch (e) {
+      showMsg('error', 'zip 打包失败：' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
   }
 
   function renderList() {
@@ -1352,6 +1677,8 @@
       btn.textContent = clamped ? '展开' : '收起';
     } else if (act === 'edit') {
       openEditor('edit', entry);
+    } else if (act === 'zip') {
+      downloadFolderZip(entry, btn);
     } else if (act === 'del') {
       openConfirm(entry);
     }
