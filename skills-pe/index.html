@@ -991,6 +991,12 @@
   function mdRender(src, opts) {
     opts = opts || {};
     var lines = String(src).replace(/\r\n?/g, '\n').split('\n');
+    // 剥离 YAML front-matter（首行 --- 到下一个 --- 之间的元数据）
+    if (lines[0] != null && lines[0].trim() === '---') {
+      for (var j = 1; j < lines.length; j++) {
+        if (lines[j].trim() === '---') { lines = lines.slice(j + 1); break; }
+      }
+    }
     var html = '';
     var i = 0;
 
@@ -1196,11 +1202,14 @@
     head.appendChild(meta);
     card.appendChild(head);
 
-    // 正文：Markdown 渲染（懒加载）
-    var body = document.createElement('div');
-    body.className = 'md-body clamped';
-    body.textContent = '加载中…';
-    card.appendChild(body);
+    // 正文：Markdown 渲染（懒加载）；Resources 卡片无正文
+    var body = null;
+    if (kind !== 'resources') {
+      body = document.createElement('div');
+      body.className = 'md-body clamped';
+      body.textContent = '加载中…';
+      card.appendChild(body);
+    }
 
     // Collection 成员列表（按 slug 匹配 Skill 标题，匹配不到显示 slug）
     if (kind === 'collections' && Array.isArray(entry.items) && entry.items.length) {
@@ -1237,11 +1246,6 @@
         card.appendChild(note);
       }
     } else {
-      var body = document.createElement('div');
-      body.className = 'md-body clamped';
-      body.textContent = '加载中…';
-      card.appendChild(body);
-
       var toggleBtn = document.createElement('button');
       toggleBtn.className = 'btn btn-sm';
       toggleBtn.dataset.act = 'toggle';
