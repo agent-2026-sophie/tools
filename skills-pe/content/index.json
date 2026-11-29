@@ -88,6 +88,13 @@
   "collections": [],
   "resources": [
     {
+      "slug": "anthropics-skills",
+      "name": "anthropics/skills",
+      "url": "https://github.com/anthropics/skills",
+      "note": "Anthropic 官方 Skills 仓库，包含 skill-creator、文档处理等示例，本站 Skill Creator 即源于此。",
+      "updated": "2026-11-29"
+    },
+    {
       "slug": "skills-sh",
       "name": "Skills.sh",
       "url": "https://www.skills.sh/",
