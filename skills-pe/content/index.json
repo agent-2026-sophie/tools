@@ -86,5 +86,13 @@
   ],
   "pe": [],
   "collections": [],
-  "resources": []
+  "resources": [
+    {
+      "slug": "skills-sh",
+      "name": "Skills.sh",
+      "url": "https://www.skills.sh/",
+      "note": "社区 Skill 市场与排行榜，可浏览、搜索与分享各类 Claude/Agent Skills。",
+      "updated": "2026-11-29"
+    }
+  ]
 }
