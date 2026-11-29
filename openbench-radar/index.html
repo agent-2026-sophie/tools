@@ -6,7 +6,11 @@
 <title>OpenBench Radar — 交互式基准检索与调研</title>
 <style>
   :root{--bg:#0d1117;--panel:#161b22;--border:#30363d;--fg:#e6edf3;--muted:#8b949e;
-        --accent:#58a6ff;--green:#3fb950;--purple:#bc8cff;--red:#ff7b72;}
+        --accent:#58a6ff;--green:#3fb950;--purple:#bc8cff;--red:#ff7b72;
+        --src-bg:#21262d;--primary-fg:#0d1117;--mask-bg:rgba(0,0,0,.6);color-scheme:dark;}
+  html[data-theme="light"]{--bg:#ffffff;--panel:#f6f8fa;--border:#d0d7de;--fg:#1f2328;--muted:#656d76;
+        --accent:#0969da;--green:#1a7f37;--purple:#8250df;--red:#cf222e;
+        --src-bg:#eaeef2;--primary-fg:#ffffff;--mask-bg:rgba(31,35,40,.45);color-scheme:light;}
   *{box-sizing:border-box;}
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC",sans-serif;
        background:var(--bg);color:var(--fg);line-height:1.6;}
@@ -21,7 +25,7 @@
   .searchbar input{flex:1;background:var(--panel);border:1px solid var(--border);color:var(--fg);
        border-radius:8px;padding:12px 14px;font-size:1rem;}
   .searchbar input:focus{outline:none;border-color:var(--accent);}
-  .primary{background:var(--accent);color:#0d1117;font-weight:600;padding:0 22px;border:none;}
+  .primary{background:var(--accent);color:var(--primary-fg);font-weight:600;padding:0 22px;border:none;}
   .primary:disabled{opacity:.5;cursor:not-allowed;}
   .opts{display:flex;flex-wrap:wrap;gap:16px;color:var(--muted);font-size:.86rem;margin-bottom:6px;}
   .opts label{display:flex;align-items:center;gap:6px;cursor:pointer;}
@@ -39,13 +43,13 @@
   .card a.t:hover{text-decoration:underline;}
   .card .s{color:var(--muted);font-size:.88rem;margin:5px 0;}
   .card .m{color:var(--muted);font-size:.76rem;}
-  .src{font-size:.68rem;text-transform:uppercase;letter-spacing:.5px;padding:2px 8px;border-radius:6px;background:#21262d;}
+  .src{font-size:.68rem;text-transform:uppercase;letter-spacing:.5px;padding:2px 8px;border-radius:6px;background:var(--src-bg);}
   .src-arxiv{color:var(--red);} .src-huggingface{color:var(--green);} .src-web{color:var(--purple);}
   .summary p{white-space:pre-wrap;}
   ul.hl li{margin:5px 0;}
   .toolbar{display:flex;gap:10px;margin-top:12px;}
   /* modal */
-  .mask{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:10;}
+  .mask{position:fixed;inset:0;background:var(--mask-bg);display:none;align-items:center;justify-content:center;z-index:10;}
   .mask.show{display:flex;}
   .modal{background:var(--panel);border:1px solid var(--border);border-radius:12px;width:min(520px,92vw);
          padding:22px 24px;max-height:88vh;overflow:auto;}
@@ -53,12 +57,12 @@
   .modal .hint{color:var(--muted);font-size:.82rem;margin:0 0 16px;}
   .field{margin-bottom:14px;}
   .field label{display:block;font-size:.85rem;margin-bottom:5px;color:var(--fg);}
-  .field input,.field select{width:100%;background:#0d1117;border:1px solid var(--border);color:var(--fg);
+  .field input,.field select{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--fg);
        border-radius:8px;padding:9px 11px;font-size:.92rem;}
   .field input:focus,.field select:focus{outline:none;border-color:var(--accent);}
   .field .sm{color:var(--muted);font-size:.75rem;margin-top:4px;}
   .modal-actions{display:flex;justify-content:space-between;gap:10px;margin-top:18px;}
-  .save{background:var(--green);color:#0d1117;border:none;font-weight:600;padding:9px 20px;}
+  .save{background:var(--green);color:var(--primary-fg);border:none;font-weight:600;padding:9px 20px;}
   .muted-btn{background:transparent;color:var(--muted);}
   .ok{color:var(--green);} .err{color:var(--red);}
   a{color:var(--accent);}
@@ -73,7 +77,10 @@
       <h1>📡 OpenBench Radar</h1>
       <p class="sub">输入兴趣关键词 → 自动检索 AI/LLM 基准 → 调研聚合报告</p>
     </div>
-    <button class="icon-btn" id="btn-settings">⚙️ 模型配置</button>
+    <div style="display:flex;gap:8px;">
+      <button class="icon-btn" id="btn-theme">☀️ 浅色</button>
+      <button class="icon-btn" id="btn-settings">⚙️ 模型配置</button>
+    </div>
   </header>
 
   <div class="searchbar">
@@ -172,6 +179,16 @@ const PRESETS = ["LLM evaluation benchmark","code generation benchmark","reasoni
 const $ = id => document.getElementById(id);
 const status = msg => { $("status").innerHTML = msg; };
 const esc = s => (s||"").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------------------------------------------------------------- theme toggle
+const THEME_KEY = "obr_theme";
+function applyTheme(t){
+  document.documentElement.dataset.theme = t;
+  $("btn-theme").textContent = t === "light" ? "🌙 深色" : "☀️ 浅色";
+  localStorage.setItem(THEME_KEY, t);
+}
+$("btn-theme").onclick = () => applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+applyTheme(localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark");
 
 // preset chips
 $("chips").innerHTML = PRESETS.map(p=>`<span class="chip">${esc(p)}</span>`).join("");
