@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skills 与 PE 管理</title>
+<meta name="description" content="在线浏览、下载 Skills 与 PE（提示词）文档；输入秘钥后可在网页上新增、编辑、删除，保存后自动提交 GitHub 并部署">
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+/* ===== 页面局部样式 ===== */
+
+/* 头部右上角：进入编辑按钮 */
+.page-head { position: relative; }
+.edit-toggle { position: absolute; top: 0.1rem; right: 0; }
+
+.tabs {
+  margin-top: 1.6rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tab {
+  padding: 0.45rem 1.1rem;
+  border: 1px solid #d8dce2;
+  border-radius: 999px;
+  background: #fff;
+  color: #565b65;
+  font-family: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.tab.active {
+  border-color: #182033;
+  background: #182033;
+  color: #fff;
+}
+
+/* 工具条 */
+.toolbar {
+  margin-top: 1.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.count {
+  font-size: 0.8rem;
+  color: #9aa1ad;
+}
+
+/* 通用按钮 */
+.btn {
+  padding: 0.42rem 0.9rem;
+  border: 1px solid #d8dce2;
+  border-radius: 5px;
+  background: #fff;
+  color: #273142;
+  font-family: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  line-height: 1.5;
+}
+
+.btn:hover {
+  border-color: #182033;
+  color: #182033;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: #182033;
+  border-color: #182033;
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: #2a3550;
+  border-color: #2a3550;
+  color: #fff;
+}
+
+.btn-danger {
+  color: #a4453f;
+  border-color: #e3b6b6;
+}
+
+.btn-danger:hover {
+  border-color: #a4453f;
+  background: #fdf3f3;
+  color: #a4453f;
+}
+
+.btn-sm {
+  padding: 0.26rem 0.7rem;
+  font-size: 0.78rem;
+}
+
+.is-hidden { display: none !important; }
+
+/* 卡片列表 */
+.sp-list {
+  margin-top: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.sp-card {
+  padding: 1.05rem 1.2rem;
+  border: 1px solid #edf0f4;
+  border-radius: 6px;
+  background: #fff;
+  transition: border-color 0.2s ease;
+}
+
+.sp-card:hover { border-color: #c9cfd8; }
+
+.sp-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+
+.sp-card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #182033;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sp-card-meta {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.74rem;
+  color: #9aa1ad;
+}
+
+.badge {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
+}
+
+.badge.kind-skills { background: #dff0e3; color: #3d7a4e; }
+.badge.kind-pe { background: #e2ebf6; color: #3e6a9e; }
+
+/* Markdown 渲染区 */
+.md-body {
+  margin-top: 0.6rem;
+  font-size: 0.86rem;
+  line-height: 1.75;
+  color: #3c4454;
+  overflow-wrap: break-word;
+}
+
+.md-body p { margin: 0.3rem 0; }
+.md-body h1, .md-body h2 { font-size: 1.02rem; color: #182033; margin: 0.7rem 0 0.3rem; }
+.md-body h3, .md-body h4 { font-size: 0.92rem; color: #182033; margin: 0.6rem 0 0.25rem; }
+.md-body h5, .md-body h6 { font-size: 0.86rem; color: #182033; margin: 0.5rem 0 0.2rem; }
+.md-body ul, .md-body ol { margin: 0.35rem 0; padding-left: 1.4rem; }
+.md-body li { margin: 0.15rem 0; }
+
+.md-body code {
+  background: #f2f4f7;
+  border-radius: 3px;
+  padding: 0.08rem 0.32rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8em;
+  color: #273142;
+}
+
+.md-body pre {
+  background: #f6f8fa;
+  border: 1px solid #e4e8ee;
+  border-radius: 5px;
+  padding: 0.6rem 0.75rem;
+  overflow: auto;
+  margin: 0.5rem 0;
+}
+
+.md-body pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.76rem;
+  line-height: 1.6;
+}
+
+.md-body blockquote {
+  margin: 0.45rem 0;
+  padding: 0.1rem 0 0.1rem 0.75rem;
+  border-left: 3px solid #d8dce2;
+  color: #7b8494;
+}
+
+.md-body table {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  font-size: 0.8rem;
+  display: block;
+  overflow-x: auto;
+}
+
+.md-body th, .md-body td {
+  border: 1px solid #e4e8ee;
+  padding: 0.28rem 0.55rem;
+  text-align: left;
+}
+
+.md-body th { background: #f6f8fa; color: #182033; }
+
+.md-body hr {
+  border: none;
+  border-top: 1px solid #edf0f4;
+  margin: 0.7rem 0;
+}
+
+.md-body a { color: #182033; }
+
+/* 收起态：限高 + 渐隐 */
+.md-body.clamped {
+  max-height: 10.5rem;
+  overflow: hidden;
+  position: relative;
+}
+
+.md-body.clamped::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2.6rem;
+  background: linear-gradient(rgba(255,255,255,0), #fff 82%);
+  pointer-events: none;
+}
+
+/* 卡片底部操作 */
+.sp-card-foot {
+  margin-top: 0.7rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.sp-card-foot .spacer { flex: 1; }
+
+/* 全局提示 */
+.msg {
+  margin-top: 0.7rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 5px;
+  font-size: 0.82rem;
+}
+
+.msg.is-error {
+  border: 1px solid #e3b6b6;
+  background: #fdf3f3;
+  color: #a4453f;
+}
+
+.msg.is-ok {
+  border: 1px solid #bfdcc7;
+  background: #f2f9f4;
+  color: #3d7a4e;
+}
+
+/* 空状态 */
+.empty {
+  margin-top: 0.8rem;
+  padding: 2rem;
+  border: 1px dashed #d8dce2;
+  border-radius: 6px;
+  text-align: center;
+  color: #7b8494;
+  font-size: 0.88rem;
+}
+
+/* ===== 弹窗 ===== */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 32, 51, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  z-index: 50;
+}
+
+.dialog {
+  width: min(560px, 100%);
+  max-height: 92vh;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #d8dce2;
+  border-radius: 8px;
+  padding: 1.4rem 1.5rem;
+  box-shadow: 0 12px 40px rgba(24, 32, 51, 0.18);
+}
+
+.dialog.editor { width: min(780px, 100%); }
+
+.dialog h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #182033;
+  margin-bottom: 1rem;
+}
+
+.field { margin-bottom: 0.9rem; }
+
+.field label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #565b65;
+  margin-bottom: 0.3rem;
+}
+
+.field input[type="text"],
+.field input[type="password"] {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #d8dce2;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.field textarea {
+  width: 100%;
+  min-height: 300px;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #d8dce2;
+  border-radius: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  line-height: 1.65;
+  color: #273142;
+  resize: vertical;
+}
+
+.field input:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: #182033;
+}
+
+.hint {
+  font-size: 0.76rem;
+  color: #9aa1ad;
+  line-height: 1.7;
+  margin-top: 0.45rem;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-top: 1.1rem;
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.file-name {
+  font-size: 0.78rem;
+  color: #7b8494;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 底部说明 */
+.foot-note {
+  margin-top: 1.8rem;
+  padding-top: 1rem;
+  border-top: 1px solid #edf0f4;
+  font-size: 0.78rem;
+  color: #9aa1ad;
+  line-height: 1.8;
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="page-head">
+    <p class="crumb"><a href="/tools/">← 返回 Tools</a></p>
+    <h1>Skills 与 PE 管理</h1>
+    <p class="lead">浏览、下载我整理的 Skills 与 PE（提示词）文档。每篇以渲染卡片呈现；输入秘钥进入编辑后，可在网页上新增、编辑或删除，保存后自动提交 GitHub 并部署（约 1 分钟生效）。</p>
+    <button class="btn edit-toggle" id="editToggle">进入编辑</button>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tabSkills" data-kind="skills">Skills</button>
+    <button class="tab" id="tabPe" data-kind="pe">PE</button>
+  </div>
+
+  <div id="globalMsg"></div>
+
+  <div class="toolbar">
+    <span class="count" id="countLabel"></span>
+    <button class="btn btn-primary is-hidden" id="btnAdd">+ 新增</button>
+  </div>
+
+  <div class="sp-list" id="cardList"></div>
+
+  <p class="foot-note">
+    数据存放于本仓库 skills-pe/content/ 目录：每篇为一份 Markdown 文件，索引记录在 index.json 中，通过 GitHub Contents API 直接读写，GitHub Pages 自动重新部署。<br>
+    秘钥为 GitHub Personal Access Token（建议 fine-grained，仅授予本仓库 Contents 读写权限），仅保存在浏览器 sessionStorage 中，关闭标签页即失效；只读浏览无需秘钥。
+  </p>
+</main>
+
+<!-- ===== 秘钥弹窗 ===== -->
+<div class="overlay is-hidden" id="ovSecret">
+  <div class="dialog">
+    <h2>输入秘钥进入编辑</h2>
+    <div class="field">
+      <label for="secretInput">GitHub Personal Access Token</label>
+      <input type="password" id="secretInput" placeholder="ghp_… / github_pat_…" autocomplete="off">
+      <p class="hint">
+        建议使用 fine-grained token，仅授予仓库 agent-2026-sophie/tools 的 Contents「读取与写入」权限。
+        秘钥仅保存在当前浏览器 sessionStorage（关闭标签页即失效），只随请求发送至 api.github.com，不写入 localStorage、不上传到任何第三方。
+      </p>
+    </div>
+    <div id="secretMsg"></div>
+    <div class="dialog-actions">
+      <button class="btn" id="btnSecretCancel">取消</button>
+      <button class="btn btn-primary" id="btnSecretOk">校验并进入编辑</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 新增 / 编辑弹窗 ===== -->
+<div class="overlay is-hidden" id="ovEditor">
+  <div class="dialog editor">
+    <h2 id="editorTitle">新增</h2>
+    <div class="field">
+      <label for="titleInput">标题</label>
+      <input type="text" id="titleInput" placeholder="例如：代码评审 Skill / 系统提示词 v2">
+    </div>
+    <div class="field">
+      <label for="contentInput">内容（Markdown）</label>
+      <div class="file-row">
+        <button class="btn btn-sm" id="btnUploadMd">上传本地 .md 文件</button>
+        <span class="file-name" id="fileName"></span>
+        <input type="file" id="mdFileInput" accept=".md,.markdown,.txt" style="display:none">
+      </div>
+      <textarea id="contentInput" placeholder="在此粘贴 Markdown 内容，或点击上方按钮上传本地 .md 文件…" spellcheck="false"></textarea>
+    </div>
+    <div id="editorMsg"></div>
+    <div class="dialog-actions">
+      <button class="btn" id="btnEditorCancel">取消</button>
+      <button class="btn btn-primary" id="btnEditorSave">保存并部署</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 删除确认弹窗 ===== -->
+<div class="overlay is-hidden" id="ovConfirm">
+  <div class="dialog">
+    <h2>确认删除</h2>
+    <p style="font-size:0.88rem;color:#3c4454;line-height:1.7" id="confirmText"></p>
+    <div id="confirmMsg"></div>
+    <div class="dialog-actions">
+      <button class="btn" id="btnConfirmCancel">取消</button>
+      <button class="btn btn-danger" id="btnConfirmOk">删除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 常量与状态 ================= */
+  var REPO = 'agent-2026-sophie/tools';
+  var BRANCH = 'main';
+  var DATA = 'skills-pe/content';           // 仓库内数据目录
+  var TOKEN_KEY = 'skills-pe-token';
+  var KINDS = ['skills', 'pe'];
+  var KIND_LABEL = { skills: 'Skill', pe: 'PE' };
+
+  var state = {
+    token: sessionStorage.getItem(TOKEN_KEY) || '',
+    editMode: false,
+    activeKind: 'skills',
+    data: { skills: [], pe: [] },
+    loaded: false                            // index.json 是否成功加载过
+  };
+
+  var mdCache = new Map();                   // file -> Promise<string>（Markdown 原文）
+  var mdText = new Map();                    // file -> string（已加载完成的同步缓存）
+
+  /* ================= DOM 快捷方式 ================= */
+  function $(id) { return document.getElementById(id); }
+
+  var editToggle = $('editToggle');
+  var cardList = $('cardList');
+  var countLabel = $('countLabel');
+  var btnAdd = $('btnAdd');
+  var globalMsg = $('globalMsg');
+
+  /* ================= 工具函数 ================= */
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // UTF-8 字符串 → base64（GitHub Contents API 要求）
+  function b64encodeUtf8(str) {
+    var bytes = new TextEncoder().encode(str);
+    var bin = '';
+    var chunk = 0x8000;
+    for (var i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+  }
+
+  // base64 → UTF-8 字符串
+  function b64decodeUtf8(b64) {
+    var bin = atob(b64.replace(/\s/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function todayStr() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  // 标题 → slug：仅保留 [a-z0-9-]，非 ASCII（如中文）剥离后若为空则用时间戳兜底
+  function slugify(title) {
+    var s = String(title).toLowerCase()
+      .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    if (!s) s = 'item-' + Date.now();
+    return s;
+  }
+
+  // 在某一类别内生成不重复的 slug（冲突追加 -2、-3…）
+  function uniqueSlug(base, kind) {
+    var used = {};
+    state.data[kind].forEach(function (e) { used[e.slug] = true; });
+    if (!used[base]) return base;
+    var n = 2;
+    while (used[base + '-' + n]) n++;
+    return base + '-' + n;
+  }
+
+  /* ================= GitHub API ================= */
+  // contents API（路径为仓库内相对路径）
+  function ghApi(path, opts) {
+    opts = opts || {};
+    var headers = {
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+    if (opts.headers) Object.keys(opts.headers).forEach(function (k) { headers[k] = opts.headers[k]; });
+    if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+    return fetch('https://api.github.com/repos/' + REPO + '/contents/' + path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body
+    });
+  }
+
+  async function apiErrMsg(res) {
+    var m = 'GitHub API ' + res.status;
+    try {
+      var j = await res.json();
+      if (j && j.message) m = j.message;
+    } catch (e) { /* 忽略解析失败 */ }
+    if (res.status === 401) m = '秘钥无效或已过期（401），请退出编辑后重新输入秘钥';
+    if (res.status === 403 && /rate limit/i.test(m)) m = 'GitHub API 请求频率受限，请稍后再试';
+    return m + '（' + res.status + '）';
+  }
+
+  // 从 API 读取最新 index.json（编辑写入前使用，保证拿到最新 sha）
+  async function fetchIndexViaApi() {
+    var res = await ghApi(DATA + '/index.json');
+    if (res.status === 404) return { data: { skills: [], pe: [] }, sha: null, notFound: true };
+    if (!res.ok) throw new Error(await apiErrMsg(res));
+    var j = await res.json();
+    var data;
+    try { data = JSON.parse(b64decodeUtf8(j.content)); }
+    catch (e) { data = { skills: [], pe: [] }; }
+    if (!data || typeof data !== 'object') data = {};
+    if (!Array.isArray(data.skills)) data.skills = [];
+    if (!Array.isArray(data.pe)) data.pe = [];
+    return { data: data, sha: j.sha, notFound: false };
+  }
+
+  // 取单个文件的 sha（不存在返回 null）
+  async function getFileSha(path) {
+    var res = await ghApi(path + '?ref=' + BRANCH);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(await apiErrMsg(res));
+    return (await res.json()).sha;
+  }
+
+  // 创建 / 更新文件
+  async function putFile(path, contentStr, message, sha) {
+    var body = {
+      message: message,
+      content: b64encodeUtf8(contentStr),
+      branch: BRANCH
+    };
+    if (sha) body.sha = sha;
+    var res = await ghApi(path, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error(await apiErrMsg(res));
+    return res.json();
+  }
+
+  // 删除文件
+  async function deleteFile(path, sha, message) {
+    var res = await ghApi(path, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: message, sha: sha, branch: BRANCH })
+    });
+    if (!res.ok) throw new Error(await apiErrMsg(res));
+  }
+
+  /* ================= Markdown 安全渲染 =================
+     先整体 HTML 转义，再转 Markdown 结构，杜绝 XSS */
+
+  // 行内元素（输入为原文，输出为已转义 HTML）
+  function mdInline(s) {
+    var t = escHtml(s);
+    t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+    // 链接：仅允许 http(s)，其余按纯文本展示
+    t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, text, url) {
+      if (/^https?:\/\//i.test(url)) {
+        return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + text + '</a>';
+      }
+      return text + '（' + url + '）';
+    });
+    t = t.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+    t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    t = t.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>');
+    t = t.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+    t = t.replace(/\n/g, '<br>');
+    return t;
+  }
+
+  function splitRow(line) {
+    var l = line.trim();
+    if (l.charAt(0) === '|') l = l.slice(1);
+    if (l.charAt(l.length - 1) === '|') l = l.slice(0, -1);
+    return l.split('|').map(function (c) { return c.trim(); });
+  }
+
+  function isTableSeparator(line) {
+    var cells = splitRow(line);
+    return cells.length > 0 && cells.every(function (c) { return /^:?-+:?$/.test(c); });
+  }
+
+  function mdRender(src, opts) {
+    opts = opts || {};
+    var lines = String(src).replace(/\r\n?/g, '\n').split('\n');
+    var html = '';
+    var i = 0;
+
+    while (i < lines.length) {
+      var line = lines[i];
+
+      // 围栏代码块
+      var fence = line.match(/^```(\S*)\s*$/);
+      if (fence) {
+        var buf = [];
+        i++;
+        while (i < lines.length && !/^```\s*$/.test(lines[i])) { buf.push(lines[i]); i++; }
+        i++; // 跳过收尾 ```
+        html += '<pre><code>' + escHtml(buf.join('\n')) + '</code></pre>';
+        continue;
+      }
+
+      // 分隔线
+      if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { html += '<hr>'; i++; continue; }
+
+      // 标题（卡片预览中 h1 降级为 h2，避免与卡片标题重复）
+      var h = line.match(/^(#{1,6})\s+(.*)$/);
+      if (h) {
+        var lv = h[1].length;
+        if (opts.demoteH1 && lv === 1) lv = 2;
+        html += '<h' + lv + '>' + mdInline(h[2]) + '</h' + lv + '>';
+        i++;
+        continue;
+      }
+
+      // 引用块
+      if (/^\s*>\s?/.test(line)) {
+        var q = [];
+        while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+          q.push(lines[i].replace(/^\s*>\s?/, ''));
+          i++;
+        }
+        html += '<blockquote>' + mdRender(q.join('\n')) + '</blockquote>';
+        continue;
+      }
+
+      // 表格：当前行含 | 且下一行为分隔行
+      if (line.indexOf('|') !== -1 && i + 1 < lines.length &&
+          lines[i + 1].indexOf('|') !== -1 && isTableSeparator(lines[i + 1])) {
+        var headCells = splitRow(line);
+        i += 2;
+        var rows = [];
+        while (i < lines.length && lines[i].trim() && lines[i].indexOf('|') !== -1) {
+          rows.push(splitRow(lines[i]));
+          i++;
+        }
+        html += '<table><thead><tr>' +
+          headCells.map(function (c) { return '<th>' + mdInline(c) + '</th>'; }).join('') +
+          '</tr></thead><tbody>' +
+          rows.map(function (r) {
+            return '<tr>' + headCells.map(function (_, ci) {
+              return '<td>' + mdInline(r[ci] || '') + '</td>';
+            }).join('') + '</tr>';
+          }).join('') +
+          '</tbody></table>';
+        continue;
+      }
+
+      // 无序列表
+      if (/^\s*[-*+]\s+/.test(line)) {
+        html += '<ul>';
+        while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+          html += '<li>' + mdInline(lines[i].replace(/^\s*[-*+]\s+/, '')) + '</li>';
+          i++;
+        }
+        html += '</ul>';
+        continue;
+      }
+
+      // 有序列表
+      if (/^\s*\d+[.)]\s+/.test(line)) {
+        html += '<ol>';
+        while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
+          html += '<li>' + mdInline(lines[i].replace(/^\s*\d+[.)]\s+/, '')) + '</li>';
+          i++;
+        }
+        html += '</ol>';
+        continue;
+      }
+
+      // 空行
+      if (!line.trim()) { i++; continue; }
+
+      // 段落：连续普通文本
+      var p = [line];
+      i++;
+      while (i < lines.length && lines[i].trim() &&
+             !/^\s*(```|#{1,6}\s|>)/.test(lines[i]) &&
+             !/^\s*[-*+]\s+/.test(lines[i]) &&
+             !/^\s*\d+[.)]\s+/.test(lines[i]) &&
+             !/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(lines[i])) {
+        p.push(lines[i]);
+        i++;
+      }
+      html += '<p>' + mdInline(p.join('\n')) + '</p>';
+    }
+    return html;
+  }
+
+  /* ================= 数据加载与渲染 ================= */
+
+  // 只读加载（同源静态文件，无需秘钥）
+  async function loadIndexStatic() {
+    try {
+      var res = await fetch('content/index.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('index.json 加载失败（' + res.status + '）');
+      var data = await res.json();
+      state.data = {
+        skills: Array.isArray(data.skills) ? data.skills : [],
+        pe: Array.isArray(data.pe) ? data.pe : []
+      };
+      state.loaded = true;
+    } catch (e) {
+      state.loaded = false;
+      showMsg('error', '内容索引加载失败：' + e.message + '（若刚部署完成，请稍后刷新重试）');
+    }
+  }
+
+  // 懒加载某篇 Markdown（返回 Promise，同一文件只请求一次）
+  function loadMD(file) {
+    if (!mdCache.has(file)) {
+      mdCache.set(file, fetch('content/' + file, { cache: 'no-cache' }).then(function (res) {
+        if (!res.ok) throw new Error('加载失败（' + res.status + '）');
+        return res.text();
+      }).then(function (text) {
+        mdText.set(file, text);
+        return text;
+      }));
+    }
+    return mdCache.get(file);
+  }
+
+  function sortedEntries(kind) {
+    return state.data[kind].slice().sort(function (a, b) {
+      var d = String(b.updated || '').localeCompare(String(a.updated || ''));
+      return d !== 0 ? d : String(a.title || '').localeCompare(String(b.title || ''));
+    });
+  }
+
+  function showMsg(type, text) {
+    globalMsg.innerHTML = '';
+    if (!text) return;
+    var div = document.createElement('div');
+    div.className = 'msg is-' + (type === 'error' ? 'error' : 'ok');
+    div.textContent = text;
+    globalMsg.appendChild(div);
+  }
+
+  function renderTabs() {
+    KINDS.forEach(function (k) {
+      var btn = k === 'skills' ? $('tabSkills') : $('tabPe');
+      btn.classList.toggle('active', k === state.activeKind);
+    });
+  }
+
+  function renderHeader() {
+    editToggle.textContent = state.editMode ? '退出编辑' : '进入编辑';
+    btnAdd.classList.toggle('is-hidden', !state.editMode);
+    btnAdd.textContent = '+ 新增' + KIND_LABEL[state.activeKind];
+  }
+
+  // 构建单张卡片
+  function buildCard(kind, entry) {
+    var card = document.createElement('article');
+    card.className = 'sp-card';
+    card.dataset.slug = entry.slug;
+
+    // 头部：标题 + 徽标 / 日期
+    var head = document.createElement('div');
+    head.className = 'sp-card-head';
+
+    var title = document.createElement('h3');
+    title.className = 'sp-card-title';
+    title.textContent = entry.title || entry.slug;
+    head.appendChild(title);
+
+    var meta = document.createElement('div');
+    meta.className = 'sp-card-meta';
+    var badge = document.createElement('span');
+    badge.className = 'badge kind-' + kind;
+    badge.textContent = kind === 'skills' ? 'SKILL' : 'PE';
+    meta.appendChild(badge);
+    if (entry.updated) {
+      var time = document.createElement('time');
+      time.textContent = entry.updated;
+      meta.appendChild(time);
+    }
+    head.appendChild(meta);
+    card.appendChild(head);
+
+    // 正文：Markdown 渲染（懒加载）
+    var body = document.createElement('div');
+    body.className = 'md-body clamped';
+    body.textContent = '加载中…';
+    card.appendChild(body);
+
+    // 底部操作
+    var foot = document.createElement('div');
+    foot.className = 'sp-card-foot';
+
+    var toggleBtn = document.createElement('button');
+    toggleBtn.className = 'btn btn-sm';
+    toggleBtn.dataset.act = 'toggle';
+    toggleBtn.textContent = '展开';
+    toggleBtn.classList.add('is-hidden'); // 内容加载后再决定是否显示
+    foot.appendChild(toggleBtn);
+
+    var spacer = document.createElement('span');
+    spacer.className = 'spacer';
+    foot.appendChild(spacer);
+
+    var dl = document.createElement('a');
+    dl.className = 'btn btn-sm';
+    dl.href = 'content/' + entry.file;
+    dl.download = entry.slug + '.md';
+    dl.textContent = '下载 .md';
+    foot.appendChild(dl);
+
+    if (state.editMode) {
+      var editBtn = document.createElement('button');
+      editBtn.className = 'btn btn-sm';
+      editBtn.dataset.act = 'edit';
+      editBtn.textContent = '编辑';
+      foot.appendChild(editBtn);
+
+      var delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-sm btn-danger';
+      delBtn.dataset.act = 'del';
+      delBtn.textContent = '删除';
+      foot.appendChild(delBtn);
+    }
+    card.appendChild(foot);
+
+    // 异步填充渲染结果
+    loadMD(entry.file).then(function (src) {
+      body.innerHTML = mdRender(src, { demoteH1: true });
+      var limit = 10.5 * parseFloat(getComputedStyle(document.documentElement).fontSize || 16);
+      if (body.scrollHeight > limit + 8) {
+        toggleBtn.classList.remove('is-hidden');
+      } else {
+        body.classList.remove('clamped');
+      }
+    }).catch(function (e) {
+      body.classList.remove('clamped');
+      body.textContent = '预览加载失败：' + e.message;
+    });
+
+    return card;
+  }
+
+  function renderList() {
+    cardList.innerHTML = '';
+    var entries = sortedEntries(state.activeKind);
+    countLabel.textContent = (KIND_LABEL[state.activeKind]) + ' · 共 ' + entries.length + ' 篇';
+
+    if (!entries.length) {
+      var empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = state.editMode
+        ? '暂无内容，点击右上角「+ 新增' + KIND_LABEL[state.activeKind] + '」创建第一篇。'
+        : '暂无内容。输入秘钥进入编辑后即可新增。';
+      cardList.appendChild(empty);
+      return;
+    }
+    entries.forEach(function (e) { cardList.appendChild(buildCard(state.activeKind, e)); });
+  }
+
+  function renderAll() {
+    renderTabs();
+    renderHeader();
+    renderList();
+  }
+
+  /* ================= 卡片事件（事件委托） ================= */
+  cardList.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('[data-act]');
+    if (!btn) return;
+    var card = ev.target.closest('.sp-card');
+    if (!card) return;
+    var entry = state.data[state.activeKind].find(function (e) { return e.slug === card.dataset.slug; });
+    if (!entry) return;
+
+    var act = btn.dataset.act;
+    if (act === 'toggle') {
+      var body = card.querySelector('.md-body');
+      var clamped = body.classList.toggle('clamped');
+      btn.textContent = clamped ? '展开' : '收起';
+    } else if (act === 'edit') {
+      openEditor('edit', entry);
+    } else if (act === 'del') {
+      openConfirm(entry);
+    }
+  });
+
+  /* ================= Tab 切换 / 新增 ================= */
+  KINDS.forEach(function (k) {
+    var btn = k === 'skills' ? $('tabSkills') : $('tabPe');
+    btn.addEventListener('click', function () {
+      if (state.activeKind === k) return;
+      state.activeKind = k;
+      renderAll();
+    });
+  });
+
+  btnAdd.addEventListener('click', function () { openEditor('create', null); });
+
+  /* ================= 编辑模式（秘钥） ================= */
+  var ovSecret = $('ovSecret'), secretInput = $('secretInput'), secretMsg = $('secretMsg');
+
+  function showSecretMsg(text, isError) {
+    secretMsg.innerHTML = '';
+    if (!text) return;
+    var div = document.createElement('div');
+    div.className = 'msg ' + (isError ? 'is-error' : 'is-ok');
+    div.textContent = text;
+    secretMsg.appendChild(div);
+  }
+
+  async function enterEditMode() {
+    if (!state.token) { openSecret(); return; }
+    editToggle.disabled = true;
+    try {
+      var idx = await fetchIndexViaApi();
+      if (idx.notFound) throw new Error('token 已被识别，但无法读取仓库内容（404）：请确认 token 已授予本仓库 Contents 读取与写入权限');
+      state.data = idx.data;
+      state.editMode = true;
+      renderAll();
+      showMsg('ok', '已进入编辑模式（秘钥校验通过）。');
+    } catch (e) {
+      sessionStorage.removeItem(TOKEN_KEY);
+      state.token = '';
+      openSecret();
+      showSecretMsg('校验失败：' + e.message, true);
+    }
+    editToggle.disabled = false;
+  }
+
+  function exitEditMode() {
+    state.editMode = false;
+    renderAll();
+    showMsg('ok', '已退出编辑模式（只读浏览）。');
+  }
+
+  function openSecret() {
+    secretInput.value = state.token || '';
+    showSecretMsg('');
+    ovSecret.classList.remove('is-hidden');
+    secretInput.focus();
+  }
+
+  async function onSecretSubmit() {
+    var t = secretInput.value.trim();
+    if (!t) { showSecretMsg('请输入秘钥', true); return; }
+    $('btnSecretOk').disabled = true;
+    $('btnSecretOk').textContent = '校验中…';
+    state.token = t;
+    try {
+      var r1 = await fetch('https://api.github.com/user', {
+        headers: { 'Authorization': 'Bearer ' + t, 'Accept': 'application/vnd.github+json' }
+      });
+      if (r1.status === 401) throw new Error('秘钥无效（GitHub 返回 401），请检查 token 是否正确或已过期');
+
+      var idx = await fetchIndexViaApi();
+      if (idx.notFound) throw new Error('token 已被识别，但无法读取仓库内容（404）：请确认 token 已授予仓库 agent-2026-sophie/tools 的 Contents 读取与写入权限');
+
+      sessionStorage.setItem(TOKEN_KEY, t);
+      state.data = idx.data;
+      state.editMode = true;
+      ovSecret.classList.add('is-hidden');
+      renderAll();
+      showMsg('ok', '已进入编辑模式（秘钥校验通过）。');
+    } catch (e) {
+      state.token = '';
+      showSecretMsg(e.message, true);
+    }
+    $('btnSecretOk').disabled = false;
+    $('btnSecretOk').textContent = '校验并进入编辑';
+  }
+
+  $('btnSecretOk').addEventListener('click', onSecretSubmit);
+  secretInput.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') onSecretSubmit();
+  });
+  $('btnSecretCancel').addEventListener('click', function () {
+    ovSecret.classList.add('is-hidden');
+  });
+
+  editToggle.addEventListener('click', function () {
+    if (state.editMode) exitEditMode();
+    else enterEditMode();
+  });
+
+  /* ================= 新增 / 编辑弹窗 ================= */
+  var ovEditor = $('ovEditor'), editorTitleEl = $('editorTitle'),
+      titleInput = $('titleInput'), contentInput = $('contentInput'),
+      editorMsg = $('editorMsg'), fileNameEl = $('fileName');
+
+  var editorCtx = { mode: 'create', kind: 'skills', entry: null };
+
+  function showEditorMsg(text, isError) {
+    editorMsg.innerHTML = '';
+    if (!text) return;
+    var div = document.createElement('div');
+    div.className = 'msg ' + (isError ? 'is-error' : 'is-ok');
+    div.textContent = text;
+    editorMsg.appendChild(div);
+  }
+
+  function openEditor(mode, entry) {
+    editorCtx = { mode: mode, kind: state.activeKind, entry: entry };
+    editorTitleEl.textContent = (mode === 'create' ? '新增' : '编辑') + KIND_LABEL[state.activeKind];
+    titleInput.value = mode === 'edit' ? (entry.title || '') : '';
+    contentInput.value = '';
+    fileNameEl.textContent = '';
+    showEditorMsg('');
+    ovEditor.classList.remove('is-hidden');
+    titleInput.focus();
+
+    if (mode === 'edit') {
+      // 预填现有内容（同步缓存优先，未加载完则异步填充）
+      var cached = mdText.get(entry.file);
+      if (cached !== undefined) {
+        contentInput.value = cached;
+      } else {
+        loadMD(entry.file).then(function (src) {
+          if (editorCtx.entry === entry && editorCtx.mode === 'edit' && !contentInput.value) {
+            contentInput.value = src;
+          }
+        }).catch(function (e) {
+          showEditorMsg('原内容加载失败：' + e.message + '，可手动重新上传或粘贴。', true);
+        });
+      }
+    }
+  }
+
+  // 上传本地 .md 文件读入编辑框
+  $('btnUploadMd').addEventListener('click', function () { $('mdFileInput').click(); });
+  $('mdFileInput').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    fileNameEl.textContent = '已选择：' + f.name;
+    var reader = new FileReader();
+    reader.onload = function () { contentInput.value = String(reader.result || ''); };
+    reader.onerror = function () { showEditorMsg('文件读取失败', true); };
+    reader.readAsText(f);
+    this.value = ''; // 允许重复选择同一文件
+  });
+
+  async function onEditorSave() {
+    var title = titleInput.value.trim();
+    var content = contentInput.value;
+    if (!title) { showEditorMsg('请填写标题', true); return; }
+    if (!content.trim()) { showEditorMsg('内容不能为空', true); return; }
+    if (!state.editMode || !state.token) { showEditorMsg('编辑模式已失效，请重新输入秘钥', true); return; }
+
+    var kind = editorCtx.kind;
+    var label = KIND_LABEL[kind];
+    var saveBtn = $('btnEditorSave');
+    saveBtn.disabled = true;
+    saveBtn.textContent = '提交中…';
+    showEditorMsg('');
+
+    try {
+      if (editorCtx.mode === 'create') {
+        // 1. 先提交内容文件，再更新索引
+        var slug = uniqueSlug(slugify(title), kind);
+        var file = kind + '/' + slug + '.md';
+        await putFile(DATA + '/' + file, content,
+          'skills-pe: 新增' + label + '「' + title + '」', null);
+        var idx = await fetchIndexViaApi();
+        idx.data[kind].unshift({ slug: slug, title: title, file: file, updated: todayStr() });
+        await putFile(DATA + '/index.json',
+          JSON.stringify(idx.data, null, 2) + '\n',
+          'skills-pe: 更新索引（新增' + label + '「' + title + '」）', idx.sha);
+
+        // 本地乐观更新
+        state.data[kind].unshift({ slug: slug, title: title, file: file, updated: todayStr() });
+        mdText.set(file, content);
+        mdCache.set(file, Promise.resolve(content));
+        ovEditor.classList.add('is-hidden');
+        renderAll();
+        showMsg('ok', '已提交「' + title + '」，GitHub Pages 部署中，约 1 分钟后线上生效。');
+      } else {
+        // 编辑：文件名（slug）保持不变，更新内容与索引中的标题/日期
+        var entry = editorCtx.entry;
+        var sha = await getFileSha(DATA + '/' + entry.file);
+        await putFile(DATA + '/' + entry.file, content,
+          'skills-pe: 更新' + label + '「' + title + '」', sha);
+        var idx2 = await fetchIndexViaApi();
+        var it = idx2.data[kind].find(function (e) { return e.slug === entry.slug; });
+        if (it) { it.title = title; it.updated = todayStr(); }
+        await putFile(DATA + '/index.json',
+          JSON.stringify(idx2.data, null, 2) + '\n',
+          'skills-pe: 更新索引（更新' + label + '「' + title + '」）', idx2.sha);
+
+        state.data[kind] = idx2.data[kind];
+        mdText.set(entry.file, content);
+        mdCache.set(entry.file, Promise.resolve(content));
+        ovEditor.classList.add('is-hidden');
+        renderAll();
+        showMsg('ok', '已保存「' + title + '」，GitHub Pages 部署中，约 1 分钟后线上生效。');
+      }
+    } catch (e) {
+      showEditorMsg('提交失败：' + e.message, true);
+    }
+    saveBtn.disabled = false;
+    saveBtn.textContent = '保存并部署';
+  }
+
+  $('btnEditorSave').addEventListener('click', onEditorSave);
+  $('btnEditorCancel').addEventListener('click', function () {
+    ovEditor.classList.add('is-hidden');
+  });
+
+  /* ================= 删除确认 ================= */
+  var ovConfirm = $('ovConfirm'), confirmText = $('confirmText'),
+      confirmMsg = $('confirmMsg');
+  var confirmCtx = { entry: null };
+
+  function openConfirm(entry) {
+    confirmCtx.entry = entry;
+    confirmText.textContent = '确定删除「' + (entry.title || entry.slug) + '」吗？该操作会从 GitHub 仓库中删除对应文件并更新索引，不可撤销。';
+    confirmMsg.innerHTML = '';
+    ovConfirm.classList.remove('is-hidden');
+  }
+
+  async function onConfirmDelete() {
+    var entry = confirmCtx.entry;
+    if (!entry) return;
+    var kind = state.activeKind;
+    var label = KIND_LABEL[kind];
+    var okBtn = $('btnConfirmOk');
+    okBtn.disabled = true;
+    okBtn.textContent = '删除中…';
+    confirmMsg.innerHTML = '';
+    try {
+      var sha = await getFileSha(DATA + '/' + entry.file);
+      await deleteFile(DATA + '/' + entry.file, sha,
+        'skills-pe: 删除' + label + '「' + (entry.title || entry.slug) + '」');
+      var idx = await fetchIndexViaApi();
+      idx.data[kind] = idx.data[kind].filter(function (e) { return e.slug !== entry.slug; });
+      await putFile(DATA + '/index.json',
+        JSON.stringify(idx.data, null, 2) + '\n',
+        'skills-pe: 更新索引（删除' + label + '「' + (entry.title || entry.slug) + '」）', idx.sha);
+
+      state.data[kind] = idx.data[kind];
+      mdCache.delete(entry.file);
+      ovConfirm.classList.add('is-hidden');
+      renderAll();
+      showMsg('ok', '已删除「' + (entry.title || entry.slug) + '」，GitHub Pages 部署中，约 1 分钟后线上生效。');
+    } catch (e) {
+      confirmMsg.innerHTML = '';
+      var div = document.createElement('div');
+      div.className = 'msg is-error';
+      div.textContent = '删除失败：' + e.message;
+      confirmMsg.appendChild(div);
+    }
+    okBtn.disabled = false;
+    okBtn.textContent = '删除';
+  }
+
+  $('btnConfirmOk').addEventListener('click', onConfirmDelete);
+  $('btnConfirmCancel').addEventListener('click', function () {
+    ovConfirm.classList.add('is-hidden');
+  });
+
+  /* ================= Esc 关闭弹窗 ================= */
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    [ovSecret, ovEditor, ovConfirm].forEach(function (ov) {
+      if (!ov.classList.contains('is-hidden')) ov.classList.add('is-hidden');
+    });
+  });
+
+  /* ================= 启动 ================= */
+  (async function init() {
+    renderHeader();
+    await loadIndexStatic();
+    renderAll();
+    // 若 sessionStorage 中已有秘钥，自动校验并恢复编辑模式
+    if (state.token) enterEditMode();
+  })();
+
+})();
+</script>
+</body>
+</html>
