@@ -1,4 +1,12 @@
 {
-  "skills": [],
-  "pe": []
+  "skills": [
+    {
+      "slug": "skill",
+      "title": "代码评审 Skill",
+      "file": "skills/skill.md",
+      "updated": "2026-11-29"
+    }
+  ],
+  "pe": [],
+  "collections": []
 }
