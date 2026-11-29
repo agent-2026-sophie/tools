@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skills 与 PE 管理</title>
-<meta name="description" content="在线浏览、下载 Skills、PE（提示词）与 Collection（workflow 专辑）文档；输入秘钥后可在网页上新增、编辑、删除，保存后自动提交 GitHub 并部署">
+<meta name="description" content="在线浏览、下载 Skills（支持整篇 Markdown 或完整文件夹）、PE（提示词）、Collection（workflow 专辑）与 Resources（资源站点导航）；输入秘钥后可在网页上新增、编辑、删除，保存后自动提交 GitHub 并部署">
 <link rel="stylesheet" href="../assets/style.css">
 <style>
 /* ===== 页面局部样式 ===== */
@@ -432,6 +432,30 @@
   cursor: pointer;
 }
 .check-item input { flex: 0 0 auto; }
+
+/* Resources 卡片 */
+.badge.kind-resources { background: #f7ecd9; color: #a3702c; }
+.res-note { margin-top: 0.45rem; font-size: 0.84rem; color: #565b65; line-height: 1.7; overflow-wrap: anywhere; }
+
+/* 文件夹文件树 */
+.sp-files { margin-top: 0.65rem; }
+.folder-label { font-size: 0.76rem; color: #9aa1ad; margin-bottom: 0.3rem; }
+.file-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #e4e8ee;
+  border-radius: 5px;
+  background: #fbfcfd;
+  font-size: 0.78rem;
+  color: #3c4454;
+}
+.file-tree li { margin: 0.14rem 0; }
+.ft-dir { color: #565b65; font-weight: 600; }
+.ft-sub { padding-left: 1.15rem; }
+.ft-file a { color: #3c4454; text-decoration: none; }
+.ft-file a:hover { color: #182033; text-decoration: underline; }
+.ft-size { color: #9aa1ad; font-size: 0.7rem; margin-left: 0.4rem; }
 </style>
 </head>
 <body>
@@ -439,7 +463,7 @@
   <header class="page-head">
     <p class="crumb"><a href="/tools/">← 返回 Tools</a></p>
     <h1>Skills 与 PE 管理</h1>
-    <p class="lead hero-sub">Skills：可复用的方法论与工作流程文档；PE：提示词与 Prompt 模板；Collection：把多个 Skills 组合成可协作的 workflow 专辑（也可整篇上传）。</p>
+    <p class="lead hero-sub">Skills：可复用的方法论与工作流程，支持整篇 .md 或含脚本、参考文档的完整文件夹（zip 上传）；PE：提示词与 Prompt 模板；Collection：把多个 Skills 组合成可协作的 workflow 专辑；Resources：常用的 Skill 资源站点导航。</p>
     <button class="btn edit-toggle" id="editToggle">进入编辑</button>
   </header>
 
@@ -447,6 +471,7 @@
     <button class="tab active" id="tabSkills" data-kind="skills">Skills</button>
     <button class="tab" id="tabPe" data-kind="pe">PE</button>
     <button class="tab" id="tabCollections" data-kind="collections">Collection</button>
+    <button class="tab" id="tabResources" data-kind="resources">Resources</button>
   </div>
 
   <div id="globalMsg"></div>
@@ -484,13 +509,27 @@
   <div class="dialog editor">
     <h2 id="editorTitle">新增</h2>
     <div class="field">
-      <label for="titleInput">标题</label>
+      <label for="titleInput" id="titleLabel">标题</label>
       <input type="text" id="titleInput" placeholder="例如：代码评审 Skill / 系统提示词 v2">
+    </div>
+    <div class="field is-hidden" id="fieldUrl">
+      <label for="urlInput">链接地址</label>
+      <input type="text" id="urlInput" placeholder="https://example.com">
     </div>
     <div class="field is-hidden" id="fieldSkills">
       <label>选择要组合的 Skills</label>
       <div class="check-list" id="skillsCheckList"></div>
       <p class="hint">勾选要纳入本 Collection 的 Skills，保存时按列表顺序写入 items；上方正文为专辑说明，可留空，也可粘贴/上传整篇专辑内容。</p>
+    </div>
+    <div class="field is-hidden" id="fieldZip">
+      <label>上传 Skill 文件夹（.zip，可选）</label>
+      <div class="file-row">
+        <button class="btn btn-sm" id="btnUploadZip">选择 .zip 文件</button>
+        <span class="file-name" id="zipName"></span>
+        <input type="file" id="zipFileInput" accept=".zip" style="display:none">
+      </div>
+      <div id="zipFileList"></div>
+      <p class="hint">zip 中需包含 SKILL.md；解压后以文件夹形式展示文件树，SKILL.md 用于预览与编辑，脚本、参考文档等其余文件原样保存。带顶层目录的 zip 会自动剥离。</p>
     </div>
     <div class="field">
       <label for="contentInput" id="contentLabel">内容（Markdown）</label>
@@ -531,16 +570,16 @@
   var BRANCH = 'main';
   var DATA = 'skills-pe/content';           // 仓库内数据目录
   var TOKEN_KEY = 'skills-pe-token';
-  var KINDS = ['skills', 'pe', 'collections'];
-  var KIND_LABEL = { skills: 'Skill', pe: 'PE', collections: 'Collection' };
-  var BADGE_TEXT = { skills: 'SKILL', pe: 'PE', collections: 'COLLECTION' };
-  var TAB_ID = { skills: 'tabSkills', pe: 'tabPe', collections: 'tabCollections' };
+  var KINDS = ['skills', 'pe', 'collections', 'resources'];
+  var KIND_LABEL = { skills: 'Skill', pe: 'PE', collections: 'Collection', resources: 'Resource' };
+  var BADGE_TEXT = { skills: 'SKILL', pe: 'PE', collections: 'COLLECTION', resources: 'RESOURCE' };
+  var TAB_ID = { skills: 'tabSkills', pe: 'tabPe', collections: 'tabCollections', resources: 'tabResources' };
 
   var state = {
     token: sessionStorage.getItem(TOKEN_KEY) || '',
     editMode: false,
     activeKind: 'skills',
-    data: { skills: [], pe: [], collections: [] },
+    data: { skills: [], pe: [], collections: [], resources: [] },
     loaded: false                            // index.json 是否成功加载过
   };
 
@@ -637,7 +676,7 @@
   // 从 API 读取最新 index.json（编辑写入前使用，保证拿到最新 sha）
   async function fetchIndexViaApi() {
     var res = await ghApi(DATA + '/index.json');
-    if (res.status === 404) return { data: { skills: [], pe: [], collections: [] }, sha: null, notFound: true };
+    if (res.status === 404) return { data: { skills: [], pe: [], collections: [], resources: [] }, sha: null, notFound: true };
     if (!res.ok) throw new Error(await apiErrMsg(res));
     var j = await res.json();
     var data;
@@ -647,6 +686,7 @@
     if (!Array.isArray(data.skills)) data.skills = [];
     if (!Array.isArray(data.pe)) data.pe = [];
     if (!Array.isArray(data.collections)) data.collections = [];
+    if (!Array.isArray(data.resources)) data.resources = [];
     return { data: data, sha: j.sha, notFound: false };
   }
 
@@ -683,6 +723,235 @@
       body: JSON.stringify({ message: message, sha: sha, branch: BRANCH })
     });
     if (!res.ok) throw new Error(await apiErrMsg(res));
+  }
+
+  /* ================= Git Trees API（多文件一次提交） ================= */
+  function gitApi(path, opts) {
+    opts = opts || {};
+    var headers = {
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json'
+    };
+    if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+    return fetch('https://api.github.com/repos/' + REPO + '/git' + path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body
+    });
+  }
+
+  function bytesToB64(bytes) {
+    var bin = '';
+    var chunk = 0x8000;
+    for (var i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+  }
+
+  // entries: [{path, bytes}]（新增/更新）或 [{path, del:true}]（删除）
+  // 一次 commit 完成多文件写入：ref → base_tree → blobs → tree → commit → 更新 ref
+  async function commitTree(entries, message) {
+    var refRes = await gitApi('/ref/heads/' + BRANCH);
+    if (!refRes.ok) throw new Error(await apiErrMsg(refRes));
+    var headSha = (await refRes.json()).object.sha;
+
+    var cRes = await gitApi('/commits/' + headSha);
+    if (!cRes.ok) throw new Error(await apiErrMsg(cRes));
+    var baseTree = (await cRes.json()).tree.sha;
+
+    var adds = entries.filter(function (e) { return !e.del; });
+    var shas = await Promise.all(adds.map(async function (e) {
+      var r = await gitApi('/blobs', {
+        method: 'POST',
+        body: JSON.stringify({ content: bytesToB64(e.bytes), encoding: 'base64' })
+      });
+      if (!r.ok) throw new Error(await apiErrMsg(r));
+      return (await r.json()).sha;
+    }));
+    var tree = adds.map(function (e, i) {
+      return { path: e.path, mode: '100644', type: 'blob', sha: shas[i] };
+    });
+    entries.filter(function (e) { return e.del; }).forEach(function (e) {
+      tree.push({ path: e.path, mode: '100644', type: 'blob', sha: null });
+    });
+
+    var tRes = await gitApi('/trees', {
+      method: 'POST',
+      body: JSON.stringify({ base_tree: baseTree, tree: tree })
+    });
+    if (!tRes.ok) throw new Error(await apiErrMsg(tRes));
+    var newTree = (await tRes.json()).sha;
+
+    var cmRes = await gitApi('/commits', {
+      method: 'POST',
+      body: JSON.stringify({ message: message, tree: newTree, parents: [headSha] })
+    });
+    if (!cmRes.ok) throw new Error(await apiErrMsg(cmRes));
+    var newCommit = (await cmRes.json()).sha;
+
+    var pRes = await gitApi('/refs/heads/' + BRANCH, {
+      method: 'PATCH',
+      body: JSON.stringify({ sha: newCommit })
+    });
+    if (!pRes.ok) throw new Error(await apiErrMsg(pRes));
+    return newCommit;
+  }
+
+  /* ================= zip 解压（零依赖） =================
+     手写解析 central directory，压缩数据用原生 DecompressionStream('deflate-raw')，
+     支持 stored(0) 与 deflate(8)，拒绝加密条目 */
+  var ZIP_MAX_FILES = 300;
+  var ZIP_MAX_TOTAL = 50 * 1024 * 1024;
+
+  async function inflateRaw(data) {
+    var ds = new DecompressionStream('deflate-raw');
+    var stream = new Blob([data]).stream().pipeThrough(ds);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  async function unzipFile(file) {
+    var buf = new Uint8Array(await file.arrayBuffer());
+    var dv = new DataView(buf.buffer);
+    var u8 = function (o, n) { return new TextDecoder().decode(buf.subarray(o, o + n)); };
+
+    // 定位 End of Central Directory（从尾部扫描，容忍注释）
+    var eocd = -1;
+    for (var i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65536); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('不是有效的 zip 文件');
+    var count = dv.getUint16(eocd + 10, true);
+    if (!count) throw new Error('zip 中没有文件');
+    var p = dv.getUint32(eocd + 16, true);
+
+    var raw = [];
+    for (var k = 0; k < count; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('zip 目录解析失败');
+      var flags = dv.getUint16(p + 8, true);
+      var method = dv.getUint16(p + 10, true);
+      var csize = dv.getUint32(p + 20, true);
+      var usize = dv.getUint32(p + 24, true);
+      var nlen = dv.getUint16(p + 28, true);
+      var elen = dv.getUint16(p + 30, true);
+      var clen = dv.getUint16(p + 32, true);
+      var lho = dv.getUint32(p + 42, true);
+      var name = u8(p + 46, nlen);
+      p += 46 + nlen + elen + clen;
+      if (flags & 0x1) throw new Error('不支持加密的 zip，请重新打包为未加密 zip');
+      if (name.endsWith('/')) continue; // 目录条目
+      if (/(^|\/)(__MACOSX|\.DS_Store)/.test(name)) continue;
+      if (name.startsWith('/') || name.split('/').some(function (s) { return s === '..'; })) {
+        throw new Error('zip 内包含不安全的路径：' + name);
+      }
+      raw.push({ name: name, method: method, csize: csize, usize: usize, lho: lho });
+    }
+
+    if (raw.length > ZIP_MAX_FILES) throw new Error('文件数过多（' + raw.length + ' > ' + ZIP_MAX_FILES + '）');
+
+    var out = [];
+    var total = 0;
+    for (var j = 0; j < raw.length; j++) {
+      var e = raw[j];
+      if (e.usize > 15 * 1024 * 1024) throw new Error('单个文件过大：' + e.name);
+      if (dv.getUint32(e.lho, true) !== 0x04034b50) throw new Error('zip 数据头解析失败：' + e.name);
+      var lnlen = dv.getUint16(e.lho + 26, true);
+      var lelen = dv.getUint16(e.lho + 28, true);
+      var start = e.lho + 30 + lnlen + lelen;
+      var data = buf.subarray(start, start + e.csize);
+      var bytes;
+      if (e.method === 0) bytes = data;
+      else if (e.method === 8) bytes = await inflateRaw(data);
+      else throw new Error('不支持的压缩方法（' + e.method + '）：' + e.name);
+      total += bytes.length;
+      out.push({ path: e.name, bytes: bytes });
+    }
+    if (total > ZIP_MAX_TOTAL) throw new Error('解压后总大小超过 50MB');
+
+    // 若所有文件都在同一顶层目录下且根级无 SKILL.md，则剥离顶层前缀
+    var tops = {};
+    out.forEach(function (f) { tops[f.path.split('/')[0]] = true; });
+    var topKeys = Object.keys(tops);
+    var hasRootSkill = out.some(function (f) { return f.path === 'SKILL.md'; });
+    if (topKeys.length === 1 && !hasRootSkill && topKeys[0] !== 'SKILL.md') {
+      var prefix = topKeys[0] + '/';
+      out.forEach(function (f) { f.path = f.path.slice(prefix.length); });
+    }
+
+    if (!out.some(function (f) { return f.path === 'SKILL.md'; })) {
+      throw new Error('zip 中未找到 SKILL.md');
+    }
+    return out;
+  }
+
+  /* ================= 文件树渲染 / 小工具 ================= */
+  function fmtSize(n) {
+    if (n == null) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(2) + ' MB';
+  }
+
+  function kebab2title(s) {
+    return String(s).split(/[-_\s]+/).filter(Boolean).map(function (w) {
+      return w.charAt(0).toUpperCase() + w.slice(1);
+    }).join(' ');
+  }
+
+  // 从 SKILL.md front-matter 取字段（name / description）
+  function frontMatterField(src, field) {
+    var m = String(src).match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    if (!m) return '';
+    var mm = m[1].match(new RegExp('^' + field + ':\\s*(.+)$', 'm'));
+    return mm ? mm[1].trim().replace(/^["']|["']$/g, '') : '';
+  }
+
+  // files: [{path, size}]；linkBase 提供时每个文件渲染为下载链接
+  function renderTree(container, files, linkBase) {
+    container.innerHTML = '';
+    var byDir = {};
+    files.forEach(function (f) {
+      var i = f.path.indexOf('/');
+      var dir = i === -1 ? '' : f.path.slice(0, i);
+      (byDir[dir] = byDir[dir] || []).push(f);
+    });
+    var dirs = Object.keys(byDir).sort(function (a, b) {
+      if (!a) return -1;
+      if (!b) return 1;
+      return a.localeCompare(b);
+    });
+    var ul = document.createElement('ul');
+    ul.className = 'file-tree';
+    dirs.forEach(function (dir) {
+      if (dir) {
+        var dli = document.createElement('li');
+        dli.className = 'ft-dir';
+        dli.textContent = dir + '/';
+        ul.appendChild(dli);
+      }
+      byDir[dir].slice().sort(function (a, b) { return a.path.localeCompare(b.path); }).forEach(function (f) {
+        var li = document.createElement('li');
+        li.className = 'ft-file' + (dir ? ' ft-sub' : '');
+        var name = dir ? f.path.slice(dir.length + 1) : f.path;
+        var el;
+        if (linkBase) {
+          el = document.createElement('a');
+          el.href = encodeURI(linkBase + f.path);
+          el.download = f.path.split('/').pop();
+        } else {
+          el = document.createElement('span');
+        }
+        el.textContent = name;
+        li.appendChild(el);
+        var sz = document.createElement('span');
+        sz.className = 'ft-size';
+        sz.textContent = fmtSize(f.size);
+        li.appendChild(sz);
+        ul.appendChild(li);
+      });
+    });
+    container.appendChild(ul);
   }
 
   /* ================= Markdown 安全渲染 =================
@@ -837,7 +1106,8 @@
       state.data = {
         skills: Array.isArray(data.skills) ? data.skills : [],
         pe: Array.isArray(data.pe) ? data.pe : [],
-        collections: Array.isArray(data.collections) ? data.collections : []
+        collections: Array.isArray(data.collections) ? data.collections : [],
+        resources: Array.isArray(data.resources) ? data.resources : []
       };
       state.loaded = true;
     } catch (e) {
@@ -900,7 +1170,16 @@
 
     var title = document.createElement('h3');
     title.className = 'sp-card-title';
-    title.textContent = entry.title || entry.slug;
+    if (kind === 'resources') {
+      var link = document.createElement('a');
+      link.href = entry.url || '#';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = entry.name || entry.slug;
+      title.appendChild(link);
+    } else {
+      title.textContent = entry.title || entry.slug;
+    }
     head.appendChild(title);
 
     var meta = document.createElement('div');
@@ -949,23 +1228,67 @@
     var foot = document.createElement('div');
     foot.className = 'sp-card-foot';
 
-    var toggleBtn = document.createElement('button');
-    toggleBtn.className = 'btn btn-sm';
-    toggleBtn.dataset.act = 'toggle';
-    toggleBtn.textContent = '展开';
-    toggleBtn.classList.add('is-hidden'); // 内容加载后再决定是否显示
-    foot.appendChild(toggleBtn);
+    // Resources：说明一行 + 无预览/下载；其余：Markdown 预览
+    if (kind === 'resources') {
+      if (entry.note) {
+        var note = document.createElement('div');
+        note.className = 'res-note';
+        note.textContent = entry.note;
+        card.appendChild(note);
+      }
+    } else {
+      var body = document.createElement('div');
+      body.className = 'md-body clamped';
+      body.textContent = '加载中…';
+      card.appendChild(body);
+
+      var toggleBtn = document.createElement('button');
+      toggleBtn.className = 'btn btn-sm';
+      toggleBtn.dataset.act = 'toggle';
+      toggleBtn.textContent = '展开';
+      toggleBtn.classList.add('is-hidden'); // 内容加载后再决定是否显示
+      foot.appendChild(toggleBtn);
+
+      // 文件夹 Skill：展示文件树，每个文件可单独下载
+      if (entry.type === 'folder') {
+        var filesWrap = document.createElement('div');
+        filesWrap.className = 'sp-files';
+        var flabel = document.createElement('div');
+        flabel.className = 'folder-label';
+        flabel.textContent = '文件夹内容 · ' + (entry.files ? entry.files.length : 0) + ' 个文件';
+        filesWrap.appendChild(flabel);
+        renderTree(filesWrap, entry.files || [], 'content/' + entry.base + '/');
+        card.appendChild(filesWrap);
+      }
+
+      loadMD(entry.file).then(function (src) {
+        body.innerHTML = mdRender(src, { demoteH1: true });
+        var limit = 10.5 * parseFloat(getComputedStyle(document.documentElement).fontSize || 16);
+        if (body.scrollHeight > limit + 8) {
+          toggleBtn.classList.remove('is-hidden');
+        } else {
+          body.classList.remove('clamped');
+        }
+      }).catch(function (e) {
+        body.classList.remove('clamped');
+        body.textContent = '预览加载失败：' + e.message;
+      });
+    }
 
     var spacer = document.createElement('span');
     spacer.className = 'spacer';
     foot.appendChild(spacer);
 
-    var dl = document.createElement('a');
-    dl.className = 'btn btn-sm';
-    dl.href = 'content/' + entry.file;
-    dl.download = entry.slug + '.md';
-    dl.textContent = '下载 .md';
-    foot.appendChild(dl);
+    if (kind !== 'resources') {
+      if (entry.type !== 'folder') {
+        var dl = document.createElement('a');
+        dl.className = 'btn btn-sm';
+        dl.href = 'content/' + entry.file;
+        dl.download = entry.slug + '.md';
+        dl.textContent = '下载 .md';
+        foot.appendChild(dl);
+      }
+    }
 
     if (state.editMode) {
       var editBtn = document.createElement('button');
@@ -982,27 +1305,14 @@
     }
     card.appendChild(foot);
 
-    // 异步填充渲染结果
-    loadMD(entry.file).then(function (src) {
-      body.innerHTML = mdRender(src, { demoteH1: true });
-      var limit = 10.5 * parseFloat(getComputedStyle(document.documentElement).fontSize || 16);
-      if (body.scrollHeight > limit + 8) {
-        toggleBtn.classList.remove('is-hidden');
-      } else {
-        body.classList.remove('clamped');
-      }
-    }).catch(function (e) {
-      body.classList.remove('clamped');
-      body.textContent = '预览加载失败：' + e.message;
-    });
-
     return card;
   }
 
   function renderList() {
     cardList.innerHTML = '';
     var entries = sortedEntries(state.activeKind);
-    countLabel.textContent = (KIND_LABEL[state.activeKind]) + ' · 共 ' + entries.length + ' 篇';
+    var unit = state.activeKind === 'resources' ? '条' : '篇';
+    countLabel.textContent = (KIND_LABEL[state.activeKind]) + ' · 共 ' + entries.length + ' ' + unit;
 
     if (!entries.length) {
       var empty = document.createElement('div');
@@ -1146,9 +1456,11 @@
       titleInput = $('titleInput'), contentInput = $('contentInput'),
       editorMsg = $('editorMsg'), fileNameEl = $('fileName'),
       fieldSkills = $('fieldSkills'), skillsCheckList = $('skillsCheckList'),
-      contentLabel = $('contentLabel');
+      contentLabel = $('contentLabel'), titleLabel = $('titleLabel'),
+      fieldUrl = $('fieldUrl'), urlInput = $('urlInput'),
+      fieldZip = $('fieldZip'), zipNameEl = $('zipName'), zipFileList = $('zipFileList');
 
-  var editorCtx = { mode: 'create', kind: 'skills', entry: null };
+  var editorCtx = { mode: 'create', kind: 'skills', entry: null, zipFiles: null };
 
   function showEditorMsg(text, isError) {
     editorMsg.innerHTML = '';
@@ -1195,20 +1507,36 @@
   }
 
   function openEditor(mode, entry) {
-    editorCtx = { mode: mode, kind: state.activeKind, entry: entry };
+    editorCtx = { mode: mode, kind: state.activeKind, entry: entry, zipFiles: null };
     editorTitleEl.textContent = (mode === 'create' ? '新增' : '编辑') + KIND_LABEL[state.activeKind];
-    titleInput.value = mode === 'edit' ? (entry.title || '') : '';
+    var kind = editorCtx.kind;
+    var isCol = kind === 'collections';
+    var isRes = kind === 'resources';
+    var isSkill = kind === 'skills';
+
+    titleLabel.textContent = isRes ? '名称' : '标题';
+    titleInput.value = mode === 'edit' ? (isRes ? (entry.name || entry.title || '') : (entry.title || '')) : '';
+    urlInput.value = mode === 'edit' && isRes ? (entry.url || '') : '';
     contentInput.value = '';
+    contentInput.placeholder = isRes
+      ? '一句话说明这个资源（可留空）…'
+      : '在此粘贴 Markdown 内容，或点击上方按钮上传本地 .md 文件…';
+    contentInput.style.minHeight = isRes ? '90px' : '';
     fileNameEl.textContent = '';
+    zipNameEl.textContent = '';
+    zipFileList.innerHTML = '';
     showEditorMsg('');
-    var isCol = editorCtx.kind === 'collections';
+
     fieldSkills.classList.toggle('is-hidden', !isCol);
-    contentLabel.textContent = isCol ? '专辑说明（Markdown，可留空）' : '内容（Markdown）';
+    fieldUrl.classList.toggle('is-hidden', !isRes);
+    fieldZip.classList.toggle('is-hidden', !(isSkill && mode === 'create'));
+    $('btnUploadMd').classList.toggle('is-hidden', isRes);
+    contentLabel.textContent = isRes ? '说明（可留空）' : (isCol ? '专辑说明（Markdown，可留空）' : '内容（Markdown）');
     if (isCol) buildSkillsChecklist(mode === 'edit' ? (entry.items || []) : []);
     ovEditor.classList.remove('is-hidden');
     titleInput.focus();
 
-    if (mode === 'edit') {
+    if (mode === 'edit' && !isRes) {
       // 预填现有内容（同步缓存优先，未加载完则异步填充）
       var cached = mdText.get(entry.file);
       if (cached !== undefined) {
@@ -1238,14 +1566,46 @@
     this.value = ''; // 允许重复选择同一文件
   });
 
+  // 上传 Skill 文件夹 zip：解压并展示文件树
+  $('btnUploadZip').addEventListener('click', function () { $('zipFileInput').click(); });
+  $('zipFileInput').addEventListener('change', async function () {
+    var f = this.files && this.files[0];
+    this.value = '';
+    if (!f) return;
+    if (f.size > 60 * 1024 * 1024) { showEditorMsg('zip 文件过大（超过 60MB）', true); return; }
+    zipNameEl.textContent = '解析中…';
+    showEditorMsg('');
+    try {
+      var files = await unzipFile(f);
+      editorCtx.zipFiles = files;
+      zipNameEl.textContent = '已解析：' + f.name + '（' + files.length + ' 个文件）';
+      renderTree(zipFileList, files.map(function (x) { return { path: x.path, size: x.bytes.length }; }));
+      if (!titleInput.value.trim()) {
+        var skillMd = files.find(function (x) { return x.path === 'SKILL.md'; });
+        var fmName = frontMatterField(new TextDecoder().decode(skillMd.bytes), 'name');
+        titleInput.value = fmName ? kebab2title(fmName) : f.name.replace(/\.zip$/i, '');
+      }
+    } catch (e) {
+      editorCtx.zipFiles = null;
+      zipNameEl.textContent = '';
+      zipFileList.innerHTML = '';
+      showEditorMsg('zip 解析失败：' + e.message, true);
+    }
+  });
+
   async function onEditorSave() {
-    var title = titleInput.value.trim();
+    var name = titleInput.value.trim();
     var content = contentInput.value;
     var kind = editorCtx.kind;
     var isCol = kind === 'collections';
+    var isRes = kind === 'resources';
+    var isFolder = kind === 'skills' && editorCtx.mode === 'create' &&
+                   editorCtx.zipFiles && editorCtx.zipFiles.length > 0;
     var items = isCol ? collectCheckedSkills() : null;
-    if (!title) { showEditorMsg('请填写标题', true); return; }
-    if (!isCol && !content.trim()) { showEditorMsg('内容不能为空', true); return; }
+    var url = isRes ? $('urlInput').value.trim() : null;
+    if (!name) { showEditorMsg(isRes ? '请填写名称' : '请填写标题', true); return; }
+    if (isRes && !/^https?:\/\/\S+/.test(url)) { showEditorMsg('请填写有效的链接地址（http/https 开头）', true); return; }
+    if (!isCol && !isRes && !isFolder && !content.trim()) { showEditorMsg('内容不能为空', true); return; }
     if (!state.editMode || !state.token) { showEditorMsg('编辑模式已失效，请重新输入秘钥', true); return; }
 
     var label = KIND_LABEL[kind];
@@ -1256,45 +1616,104 @@
 
     try {
       if (editorCtx.mode === 'create') {
-        // 1. 先提交内容文件，再更新索引
-        var slug = uniqueSlug(slugify(title), kind);
-        var file = kind + '/' + slug + '.md';
-        await putFile(DATA + '/' + file, content,
-          'skills-pe: 新增' + label + '「' + title + '」', null);
-        var newEntry = { slug: slug, title: title, file: file, updated: todayStr() };
-        if (isCol) newEntry.items = items;
-        var idx = await fetchIndexViaApi();
-        idx.data[kind].unshift(newEntry);
-        await putFile(DATA + '/index.json',
-          JSON.stringify(idx.data, null, 2) + '\n',
-          'skills-pe: 更新索引（新增' + label + '「' + title + '」）', idx.sha);
+        if (isRes) {
+          // Resource：只更新索引
+          var rSlug = uniqueSlug(slugify(name), 'resources');
+          var rIdx = await fetchIndexViaApi();
+          rIdx.data.resources.unshift({ slug: rSlug, name: name, url: url, note: content.trim(), updated: todayStr() });
+          await putFile(DATA + '/index.json',
+            JSON.stringify(rIdx.data, null, 2) + '\n',
+            'skills-pe: 新增 Resource「' + name + '」', rIdx.sha);
+          state.data.resources = rIdx.data.resources;
+          ovEditor.classList.add('is-hidden');
+          renderAll();
+          showMsg('ok', '已提交「' + name + '」，GitHub Pages 部署中，约 1 分钟后线上生效。');
+        } else if (isFolder) {
+          // 文件夹 Skill：全部文件 + 索引一次 commit（Trees API）
+          var files = editorCtx.zipFiles;
+          var slug = uniqueSlug(slugify(name), 'skills');
+          var newEntry = {
+            slug: slug, title: name, type: 'folder',
+            base: 'skills/' + slug,
+            file: 'skills/' + slug + '/SKILL.md',
+            entry: 'SKILL.md',
+            files: files.map(function (f) { return { path: f.path, size: f.bytes.length }; }),
+            updated: todayStr()
+          };
+          var fIdx = await fetchIndexViaApi();
+          fIdx.data.skills.unshift(newEntry);
+          var treeEntries = files.map(function (f) {
+            return { path: DATA + '/' + newEntry.base + '/' + f.path, bytes: f.bytes };
+          });
+          treeEntries.push({
+            path: DATA + '/index.json',
+            bytes: new TextEncoder().encode(JSON.stringify(fIdx.data, null, 2) + '\n')
+          });
+          await commitTree(treeEntries,
+            'skills-pe: 新增文件夹 Skill「' + name + '」（' + files.length + ' 个文件）');
 
-        // 本地乐观更新
-        state.data[kind].unshift(newEntry);
-        mdText.set(file, content);
-        mdCache.set(file, Promise.resolve(content));
-        ovEditor.classList.add('is-hidden');
-        renderAll();
-        showMsg('ok', '已提交「' + title + '」，GitHub Pages 部署中，约 1 分钟后线上生效。');
+          state.data.skills.unshift(newEntry);
+          var skillMd = files.find(function (x) { return x.path === 'SKILL.md'; });
+          var mdSrc = new TextDecoder().decode(skillMd.bytes);
+          mdText.set(newEntry.file, mdSrc);
+          mdCache.set(newEntry.file, Promise.resolve(mdSrc));
+          ovEditor.classList.add('is-hidden');
+          renderAll();
+          showMsg('ok', '已提交文件夹 Skill「' + name + '」（' + files.length + ' 个文件），GitHub Pages 部署中，约 1 分钟后线上生效。');
+        } else {
+          // 1. 先提交内容文件，再更新索引
+          var slug = uniqueSlug(slugify(name), kind);
+          var file = kind + '/' + slug + '.md';
+          await putFile(DATA + '/' + file, content,
+            'skills-pe: 新增' + label + '「' + name + '」', null);
+          var newEntry = { slug: slug, title: name, file: file, updated: todayStr() };
+          if (isCol) newEntry.items = items;
+          var idx = await fetchIndexViaApi();
+          idx.data[kind].unshift(newEntry);
+          await putFile(DATA + '/index.json',
+            JSON.stringify(idx.data, null, 2) + '\n',
+            'skills-pe: 更新索引（新增' + label + '「' + name + '」）', idx.sha);
+
+          // 本地乐观更新
+          state.data[kind].unshift(newEntry);
+          mdText.set(file, content);
+          mdCache.set(file, Promise.resolve(content));
+          ovEditor.classList.add('is-hidden');
+          renderAll();
+          showMsg('ok', '已提交「' + name + '」，GitHub Pages 部署中，约 1 分钟后线上生效。');
+        }
       } else {
         // 编辑：文件名（slug）保持不变，更新内容与索引中的标题/日期
         var entry = editorCtx.entry;
-        var sha = await getFileSha(DATA + '/' + entry.file);
-        await putFile(DATA + '/' + entry.file, content,
-          'skills-pe: 更新' + label + '「' + title + '」', sha);
-        var idx2 = await fetchIndexViaApi();
-        var it = idx2.data[kind].find(function (e) { return e.slug === entry.slug; });
-        if (it) { it.title = title; it.updated = todayStr(); if (isCol) it.items = items; }
-        await putFile(DATA + '/index.json',
-          JSON.stringify(idx2.data, null, 2) + '\n',
-          'skills-pe: 更新索引（更新' + label + '「' + title + '」）', idx2.sha);
+        if (isRes) {
+          var rIdx2 = await fetchIndexViaApi();
+          var rIt = rIdx2.data.resources.find(function (e) { return e.slug === entry.slug; });
+          if (rIt) { rIt.name = name; rIt.url = url; rIt.note = content.trim(); rIt.updated = todayStr(); }
+          await putFile(DATA + '/index.json',
+            JSON.stringify(rIdx2.data, null, 2) + '\n',
+            'skills-pe: 更新 Resource「' + name + '」', rIdx2.sha);
+          state.data.resources = rIdx2.data.resources;
+          ovEditor.classList.add('is-hidden');
+          renderAll();
+          showMsg('ok', '已保存「' + name + '」，GitHub Pages 部署中，约 1 分钟后线上生效。');
+        } else {
+          var sha = await getFileSha(DATA + '/' + entry.file);
+          await putFile(DATA + '/' + entry.file, content,
+            'skills-pe: 更新' + label + '「' + name + '」', sha);
+          var idx2 = await fetchIndexViaApi();
+          var it = idx2.data[kind].find(function (e) { return e.slug === entry.slug; });
+          if (it) { it.title = name; it.updated = todayStr(); if (isCol) it.items = items; }
+          await putFile(DATA + '/index.json',
+            JSON.stringify(idx2.data, null, 2) + '\n',
+            'skills-pe: 更新索引（更新' + label + '「' + name + '」）', idx2.sha);
 
-        state.data[kind] = idx2.data[kind];
-        mdText.set(entry.file, content);
-        mdCache.set(entry.file, Promise.resolve(content));
-        ovEditor.classList.add('is-hidden');
-        renderAll();
-        showMsg('ok', '已保存「' + title + '」，GitHub Pages 部署中，约 1 分钟后线上生效。');
+          state.data[kind] = idx2.data[kind];
+          mdText.set(entry.file, content);
+          mdCache.set(entry.file, Promise.resolve(content));
+          ovEditor.classList.add('is-hidden');
+          renderAll();
+          showMsg('ok', '已保存「' + name + '」，GitHub Pages 部署中，约 1 分钟后线上生效。');
+        }
       }
     } catch (e) {
       showEditorMsg('提交失败：' + e.message, true);
@@ -1315,7 +1734,9 @@
 
   function openConfirm(entry) {
     confirmCtx.entry = entry;
-    confirmText.textContent = '确定删除「' + (entry.title || entry.slug) + '」吗？该操作会从 GitHub 仓库中删除对应文件并更新索引，不可撤销。';
+    var name = entry.name || entry.title || entry.slug;
+    var extra = entry.type === 'folder' ? '（文件夹及其全部 ' + (entry.files || []).length + ' 个文件）' : '';
+    confirmText.textContent = '确定删除「' + name + '」' + extra + '吗？该操作会从 GitHub 仓库中删除对应内容并更新索引，不可撤销。';
     confirmMsg.innerHTML = '';
     ovConfirm.classList.remove('is-hidden');
   }
@@ -1330,20 +1751,39 @@
     okBtn.textContent = '删除中…';
     confirmMsg.innerHTML = '';
     try {
-      var sha = await getFileSha(DATA + '/' + entry.file);
-      await deleteFile(DATA + '/' + entry.file, sha,
-        'skills-pe: 删除' + label + '「' + (entry.title || entry.slug) + '」');
       var idx = await fetchIndexViaApi();
       idx.data[kind] = idx.data[kind].filter(function (e) { return e.slug !== entry.slug; });
-      await putFile(DATA + '/index.json',
-        JSON.stringify(idx.data, null, 2) + '\n',
-        'skills-pe: 更新索引（删除' + label + '「' + (entry.title || entry.slug) + '」）', idx.sha);
+
+      if (kind === 'resources') {
+        // Resource：仅删除索引条目
+        await putFile(DATA + '/index.json',
+          JSON.stringify(idx.data, null, 2) + '\n',
+          'skills-pe: 删除 Resource「' + (entry.name || entry.slug) + '」', idx.sha);
+      } else if (entry.type === 'folder') {
+        // 文件夹 Skill：Trees API 一次 commit 删除全部文件并更新索引
+        var treeEntries = (entry.files || []).map(function (f) {
+          return { path: DATA + '/' + entry.base + '/' + f.path, del: true };
+        });
+        treeEntries.push({
+          path: DATA + '/index.json',
+          bytes: new TextEncoder().encode(JSON.stringify(idx.data, null, 2) + '\n')
+        });
+        await commitTree(treeEntries,
+          'skills-pe: 删除文件夹 Skill「' + (entry.title || entry.slug) + '」（' + (entry.files || []).length + ' 个文件）');
+      } else {
+        var sha = await getFileSha(DATA + '/' + entry.file);
+        await deleteFile(DATA + '/' + entry.file, sha,
+          'skills-pe: 删除' + label + '「' + (entry.title || entry.slug) + '」');
+        await putFile(DATA + '/index.json',
+          JSON.stringify(idx.data, null, 2) + '\n',
+          'skills-pe: 更新索引（删除' + label + '「' + (entry.title || entry.slug) + '」）', idx.sha);
+      }
 
       state.data[kind] = idx.data[kind];
-      mdCache.delete(entry.file);
+      if (entry.file) mdCache.delete(entry.file);
       ovConfirm.classList.add('is-hidden');
       renderAll();
-      showMsg('ok', '已删除「' + (entry.title || entry.slug) + '」，GitHub Pages 部署中，约 1 分钟后线上生效。');
+      showMsg('ok', '已删除「' + (entry.name || entry.title || entry.slug) + '」，GitHub Pages 部署中，约 1 分钟后线上生效。');
     } catch (e) {
       confirmMsg.innerHTML = '';
       var div = document.createElement('div');
