@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skills 与 PE 管理</title>
-<meta name="description" content="在线浏览、下载 Skills 与 PE（提示词）文档；输入秘钥后可在网页上新增、编辑、删除，保存后自动提交 GitHub 并部署">
+<meta name="description" content="在线浏览、下载 Skills、PE（提示词）与 Collection（workflow 专辑）文档；输入秘钥后可在网页上新增、编辑、删除，保存后自动提交 GitHub 并部署">
 <link rel="stylesheet" href="../assets/style.css">
 <style>
 /* ===== 页面局部样式 ===== */
@@ -388,15 +388,50 @@
   white-space: nowrap;
 }
 
-/* 底部说明 */
-.foot-note {
-  margin-top: 1.8rem;
-  padding-top: 1rem;
-  border-top: 1px solid #edf0f4;
-  font-size: 0.78rem;
-  color: #9aa1ad;
+/* hero 次级说明 */
+.hero-sub {
+  font-size: 0.84rem;
   line-height: 1.8;
 }
+
+/* Collection 徽标 */
+.badge.kind-collections { background: #eee8f7; color: #6a4fa3; }
+
+/* Collection 成员列表 */
+.sp-members { margin-top: 0.6rem; }
+.members-label { font-size: 0.76rem; color: #9aa1ad; }
+.chips { margin-top: 0.3rem; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.chip {
+  padding: 0.12rem 0.55rem;
+  border: 1px solid #e4e8ee;
+  border-radius: 999px;
+  background: #f6f8fa;
+  font-size: 0.74rem;
+  color: #3c4454;
+}
+
+/* 编辑器：Skills 勾选列表 */
+.check-list {
+  border: 1px solid #e4e8ee;
+  border-radius: 5px;
+  max-height: 180px;
+  overflow: auto;
+  padding: 0.45rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.check-list .check-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0;
+  font-weight: 400;
+  font-size: 0.84rem;
+  color: #3c4454;
+  cursor: pointer;
+}
+.check-item input { flex: 0 0 auto; }
 </style>
 </head>
 <body>
@@ -405,12 +440,15 @@
     <p class="crumb"><a href="/tools/">← 返回 Tools</a></p>
     <h1>Skills 与 PE 管理</h1>
     <p class="lead">浏览、下载我整理的 Skills 与 PE（提示词）文档。每篇以渲染卡片呈现；输入秘钥进入编辑后，可在网页上新增、编辑或删除，保存后自动提交 GitHub 并部署（约 1 分钟生效）。</p>
+    <p class="lead hero-sub">数据存放于本仓库 skills-pe/content/ 目录：每篇为一份 Markdown 文件，索引记录在 index.json 中，通过 GitHub Contents API 直接读写，GitHub Pages 自动重新部署。秘钥为 GitHub Personal Access Token（建议 fine-grained，仅授予本仓库 Contents 读写权限），仅保存在浏览器 sessionStorage 中，关闭标签页即失效；只读浏览无需秘钥。</p>
+    <p class="lead hero-sub">Skills：可复用的方法论与工作流程文档；PE：提示词与 Prompt 模板；Collection：把多个 Skills 组合成可协作的 workflow 专辑（也可整篇上传）。</p>
     <button class="btn edit-toggle" id="editToggle">进入编辑</button>
   </header>
 
   <div class="tabs" role="tablist">
     <button class="tab active" id="tabSkills" data-kind="skills">Skills</button>
     <button class="tab" id="tabPe" data-kind="pe">PE</button>
+    <button class="tab" id="tabCollections" data-kind="collections">Collection</button>
   </div>
 
   <div id="globalMsg"></div>
@@ -421,11 +459,6 @@
   </div>
 
   <div class="sp-list" id="cardList"></div>
-
-  <p class="foot-note">
-    数据存放于本仓库 skills-pe/content/ 目录：每篇为一份 Markdown 文件，索引记录在 index.json 中，通过 GitHub Contents API 直接读写，GitHub Pages 自动重新部署。<br>
-    秘钥为 GitHub Personal Access Token（建议 fine-grained，仅授予本仓库 Contents 读写权限），仅保存在浏览器 sessionStorage 中，关闭标签页即失效；只读浏览无需秘钥。
-  </p>
 </main>
 
 <!-- ===== 秘钥弹窗 ===== -->
@@ -456,8 +489,13 @@
       <label for="titleInput">标题</label>
       <input type="text" id="titleInput" placeholder="例如：代码评审 Skill / 系统提示词 v2">
     </div>
+    <div class="field is-hidden" id="fieldSkills">
+      <label>选择要组合的 Skills</label>
+      <div class="check-list" id="skillsCheckList"></div>
+      <p class="hint">勾选要纳入本 Collection 的 Skills，保存时按列表顺序写入 items；上方正文为专辑说明，可留空，也可粘贴/上传整篇专辑内容。</p>
+    </div>
     <div class="field">
-      <label for="contentInput">内容（Markdown）</label>
+      <label for="contentInput" id="contentLabel">内容（Markdown）</label>
       <div class="file-row">
         <button class="btn btn-sm" id="btnUploadMd">上传本地 .md 文件</button>
         <span class="file-name" id="fileName"></span>
@@ -495,14 +533,16 @@
   var BRANCH = 'main';
   var DATA = 'skills-pe/content';           // 仓库内数据目录
   var TOKEN_KEY = 'skills-pe-token';
-  var KINDS = ['skills', 'pe'];
-  var KIND_LABEL = { skills: 'Skill', pe: 'PE' };
+  var KINDS = ['skills', 'pe', 'collections'];
+  var KIND_LABEL = { skills: 'Skill', pe: 'PE', collections: 'Collection' };
+  var BADGE_TEXT = { skills: 'SKILL', pe: 'PE', collections: 'COLLECTION' };
+  var TAB_ID = { skills: 'tabSkills', pe: 'tabPe', collections: 'tabCollections' };
 
   var state = {
     token: sessionStorage.getItem(TOKEN_KEY) || '',
     editMode: false,
     activeKind: 'skills',
-    data: { skills: [], pe: [] },
+    data: { skills: [], pe: [], collections: [] },
     loaded: false                            // index.json 是否成功加载过
   };
 
@@ -599,15 +639,16 @@
   // 从 API 读取最新 index.json（编辑写入前使用，保证拿到最新 sha）
   async function fetchIndexViaApi() {
     var res = await ghApi(DATA + '/index.json');
-    if (res.status === 404) return { data: { skills: [], pe: [] }, sha: null, notFound: true };
+    if (res.status === 404) return { data: { skills: [], pe: [], collections: [] }, sha: null, notFound: true };
     if (!res.ok) throw new Error(await apiErrMsg(res));
     var j = await res.json();
     var data;
     try { data = JSON.parse(b64decodeUtf8(j.content)); }
-    catch (e) { data = { skills: [], pe: [] }; }
+    catch (e) { data = {}; }
     if (!data || typeof data !== 'object') data = {};
     if (!Array.isArray(data.skills)) data.skills = [];
     if (!Array.isArray(data.pe)) data.pe = [];
+    if (!Array.isArray(data.collections)) data.collections = [];
     return { data: data, sha: j.sha, notFound: false };
   }
 
@@ -797,7 +838,8 @@
       var data = await res.json();
       state.data = {
         skills: Array.isArray(data.skills) ? data.skills : [],
-        pe: Array.isArray(data.pe) ? data.pe : []
+        pe: Array.isArray(data.pe) ? data.pe : [],
+        collections: Array.isArray(data.collections) ? data.collections : []
       };
       state.loaded = true;
     } catch (e) {
@@ -838,8 +880,7 @@
 
   function renderTabs() {
     KINDS.forEach(function (k) {
-      var btn = k === 'skills' ? $('tabSkills') : $('tabPe');
-      btn.classList.toggle('active', k === state.activeKind);
+      $(TAB_ID[k]).classList.toggle('active', k === state.activeKind);
     });
   }
 
@@ -868,7 +909,7 @@
     meta.className = 'sp-card-meta';
     var badge = document.createElement('span');
     badge.className = 'badge kind-' + kind;
-    badge.textContent = kind === 'skills' ? 'SKILL' : 'PE';
+    badge.textContent = BADGE_TEXT[kind] || kind.toUpperCase();
     meta.appendChild(badge);
     if (entry.updated) {
       var time = document.createElement('time');
@@ -883,6 +924,28 @@
     body.className = 'md-body clamped';
     body.textContent = '加载中…';
     card.appendChild(body);
+
+    // Collection 成员列表（按 slug 匹配 Skill 标题，匹配不到显示 slug）
+    if (kind === 'collections' && Array.isArray(entry.items) && entry.items.length) {
+      var titleBySlug = {};
+      state.data.skills.forEach(function (s) { titleBySlug[s.slug] = s.title || s.slug; });
+      var members = document.createElement('div');
+      members.className = 'sp-members';
+      var mlabel = document.createElement('div');
+      mlabel.className = 'members-label';
+      mlabel.textContent = '包含 ' + entry.items.length + ' 个 Skills';
+      var chips = document.createElement('div');
+      chips.className = 'chips';
+      entry.items.forEach(function (sg) {
+        var chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.textContent = titleBySlug[sg] || sg;
+        chips.appendChild(chip);
+      });
+      members.appendChild(mlabel);
+      members.appendChild(chips);
+      card.appendChild(members);
+    }
 
     // 底部操作
     var foot = document.createElement('div');
@@ -984,7 +1047,7 @@
 
   /* ================= Tab 切换 / 新增 ================= */
   KINDS.forEach(function (k) {
-    var btn = k === 'skills' ? $('tabSkills') : $('tabPe');
+    var btn = $(TAB_ID[k]);
     btn.addEventListener('click', function () {
       if (state.activeKind === k) return;
       state.activeKind = k;
@@ -1083,7 +1146,9 @@
   /* ================= 新增 / 编辑弹窗 ================= */
   var ovEditor = $('ovEditor'), editorTitleEl = $('editorTitle'),
       titleInput = $('titleInput'), contentInput = $('contentInput'),
-      editorMsg = $('editorMsg'), fileNameEl = $('fileName');
+      editorMsg = $('editorMsg'), fileNameEl = $('fileName'),
+      fieldSkills = $('fieldSkills'), skillsCheckList = $('skillsCheckList'),
+      contentLabel = $('contentLabel');
 
   var editorCtx = { mode: 'create', kind: 'skills', entry: null };
 
@@ -1096,6 +1161,41 @@
     editorMsg.appendChild(div);
   }
 
+  // 渲染 Collection 编辑器的 Skills 勾选列表（selected 为已选 slug 数组）
+  function buildSkillsChecklist(selected) {
+    skillsCheckList.innerHTML = '';
+    var sel = {};
+    (selected || []).forEach(function (s) { sel[s] = true; });
+    if (!state.data.skills.length) {
+      var p = document.createElement('p');
+      p.className = 'hint';
+      p.style.margin = '0';
+      p.textContent = '当前没有可组合的 Skills，可先创建 Skill，或仅填写专辑说明。';
+      skillsCheckList.appendChild(p);
+      return;
+    }
+    state.data.skills.forEach(function (s) {
+      var lb = document.createElement('label');
+      lb.className = 'check-item';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = s.slug;
+      cb.checked = !!sel[s.slug];
+      lb.appendChild(cb);
+      lb.appendChild(document.createTextNode(s.title || s.slug));
+      skillsCheckList.appendChild(lb);
+    });
+  }
+
+  // 按列表顺序收集勾选的 skill slug
+  function collectCheckedSkills() {
+    var out = [];
+    skillsCheckList.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+      if (cb.checked) out.push(cb.value);
+    });
+    return out;
+  }
+
   function openEditor(mode, entry) {
     editorCtx = { mode: mode, kind: state.activeKind, entry: entry };
     editorTitleEl.textContent = (mode === 'create' ? '新增' : '编辑') + KIND_LABEL[state.activeKind];
@@ -1103,6 +1203,10 @@
     contentInput.value = '';
     fileNameEl.textContent = '';
     showEditorMsg('');
+    var isCol = editorCtx.kind === 'collections';
+    fieldSkills.classList.toggle('is-hidden', !isCol);
+    contentLabel.textContent = isCol ? '专辑说明（Markdown，可留空）' : '内容（Markdown）';
+    if (isCol) buildSkillsChecklist(mode === 'edit' ? (entry.items || []) : []);
     ovEditor.classList.remove('is-hidden');
     titleInput.focus();
 
@@ -1139,11 +1243,13 @@
   async function onEditorSave() {
     var title = titleInput.value.trim();
     var content = contentInput.value;
+    var kind = editorCtx.kind;
+    var isCol = kind === 'collections';
+    var items = isCol ? collectCheckedSkills() : null;
     if (!title) { showEditorMsg('请填写标题', true); return; }
-    if (!content.trim()) { showEditorMsg('内容不能为空', true); return; }
+    if (!isCol && !content.trim()) { showEditorMsg('内容不能为空', true); return; }
     if (!state.editMode || !state.token) { showEditorMsg('编辑模式已失效，请重新输入秘钥', true); return; }
 
-    var kind = editorCtx.kind;
     var label = KIND_LABEL[kind];
     var saveBtn = $('btnEditorSave');
     saveBtn.disabled = true;
@@ -1157,14 +1263,16 @@
         var file = kind + '/' + slug + '.md';
         await putFile(DATA + '/' + file, content,
           'skills-pe: 新增' + label + '「' + title + '」', null);
+        var newEntry = { slug: slug, title: title, file: file, updated: todayStr() };
+        if (isCol) newEntry.items = items;
         var idx = await fetchIndexViaApi();
-        idx.data[kind].unshift({ slug: slug, title: title, file: file, updated: todayStr() });
+        idx.data[kind].unshift(newEntry);
         await putFile(DATA + '/index.json',
           JSON.stringify(idx.data, null, 2) + '\n',
           'skills-pe: 更新索引（新增' + label + '「' + title + '」）', idx.sha);
 
         // 本地乐观更新
-        state.data[kind].unshift({ slug: slug, title: title, file: file, updated: todayStr() });
+        state.data[kind].unshift(newEntry);
         mdText.set(file, content);
         mdCache.set(file, Promise.resolve(content));
         ovEditor.classList.add('is-hidden');
@@ -1178,7 +1286,7 @@
           'skills-pe: 更新' + label + '「' + title + '」', sha);
         var idx2 = await fetchIndexViaApi();
         var it = idx2.data[kind].find(function (e) { return e.slug === entry.slug; });
-        if (it) { it.title = title; it.updated = todayStr(); }
+        if (it) { it.title = title; it.updated = todayStr(); if (isCol) it.items = items; }
         await putFile(DATA + '/index.json',
           JSON.stringify(idx2.data, null, 2) + '\n',
           'skills-pe: 更新索引（更新' + label + '「' + title + '」）', idx2.sha);
