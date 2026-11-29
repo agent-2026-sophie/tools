@@ -88,6 +88,13 @@
   "collections": [],
   "resources": [
     {
+      "slug": "modelscope-skills",
+      "name": "ModelScope Skills",
+      "url": "https://www.modelscope.cn/skills",
+      "note": "魔搭社区的 Skills 广场，收录 @anthropics 等组织的 Skills，可在线浏览与下载。",
+      "updated": "2026-11-29"
+    },
+    {
       "slug": "anthropics-skills",
       "name": "anthropics/skills",
       "url": "https://github.com/anthropics/skills",
