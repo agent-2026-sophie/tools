@@ -5,106 +5,169 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>OpenBench Radar — 交互式基准检索与调研</title>
 <style>
-  :root{--bg:#0d1117;--panel:#161b22;--border:#30363d;--fg:#e6edf3;--muted:#8b949e;
+  /* ===== 家族风格（与 tools 站其他工具一致）：浅色为默认，深色为可选主题 ===== */
+  :root{--bg:#ffffff;--panel:#ffffff;--border:#edf0f4;--border-strong:#d8dce2;--hover:#182033;
+        --fg:#273142;--heading:#182033;--muted:#7b8494;
+        --accent:#3e6a9e;--green:#3d7a4e;--purple:#6f5bb5;--red:#a4453f;
+        --src-bg:#f2f4f7;--primary-fg:#ffffff;--primary-bg:#182033;
+        --mask-bg:rgba(24,32,51,.35);color-scheme:light;}
+  html[data-theme="dark"]{--bg:#0d1117;--panel:#161b22;--border:#30363d;--border-strong:#3d444d;--hover:#58a6ff;
+        --fg:#e6edf3;--heading:#f0f6fc;--muted:#8b949e;
         --accent:#58a6ff;--green:#3fb950;--purple:#bc8cff;--red:#ff7b72;
-        --src-bg:#21262d;--primary-fg:#0d1117;--mask-bg:rgba(0,0,0,.6);color-scheme:dark;}
-  html[data-theme="light"]{--bg:#ffffff;--panel:#f6f8fa;--border:#d0d7de;--fg:#1f2328;--muted:#656d76;
-        --accent:#0969da;--green:#1a7f37;--purple:#8250df;--red:#cf222e;
-        --src-bg:#eaeef2;--primary-fg:#ffffff;--mask-bg:rgba(31,35,40,.45);color-scheme:light;}
+        --src-bg:#21262d;--primary-fg:#0d1117;--primary-bg:#58a6ff;
+        --mask-bg:rgba(0,0,0,.6);color-scheme:dark;}
   *{box-sizing:border-box;}
-  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC",sans-serif;
-       background:var(--bg);color:var(--fg);line-height:1.6;}
-  .wrap{max-width:960px;margin:0 auto;padding:28px 20px 80px;}
-  header{display:flex;align-items:center;justify-content:space-between;gap:12px;}
-  h1{font-size:1.6rem;margin:0;}
-  .sub{color:var(--muted);font-size:.9rem;margin:4px 0 0;}
-  button{cursor:pointer;font-family:inherit;border-radius:8px;border:1px solid var(--border);}
-  .icon-btn{background:var(--panel);color:var(--fg);padding:8px 14px;font-size:.9rem;}
-  .icon-btn:hover{border-color:var(--accent);}
+  body{margin:0;font-family:Georgia,"Times New Roman","Songti SC","Noto Serif CJK SC",serif;
+       background:var(--bg);color:var(--fg);line-height:1.7;}
+  .wrap{width:min(760px,100%);margin:0 auto;padding:3rem 1.25rem 5rem;}
+  .crumb{margin:0 0 1.6rem;font-size:.85rem;}
+  .crumb a{color:var(--muted);text-decoration:none;}
+  .crumb a:hover{color:var(--heading);}
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  h1{font-size:1.55rem;font-weight:500;letter-spacing:.02em;color:var(--heading);margin:0;}
+  .sub{color:var(--muted);font-size:.9rem;margin:.5rem 0 0;}
+  .head-actions{display:flex;gap:.5rem;flex-wrap:wrap;}
+  button{cursor:pointer;font-family:inherit;border-radius:5px;border:1px solid var(--border-strong);}
+  .btn{background:var(--panel);color:var(--fg);padding:.42rem .9rem;font-size:.84rem;line-height:1.5;}
+  .btn:hover{border-color:var(--hover);color:var(--heading);}
+  .btn:disabled{opacity:.55;cursor:not-allowed;}
+  .btn-primary{background:var(--primary-bg);border-color:var(--primary-bg);color:var(--primary-fg);font-weight:600;}
+  .btn-primary:hover{color:var(--primary-fg);border-color:var(--primary-bg);opacity:.92;}
+  .btn-danger{color:var(--red);border-color:var(--red);}
+  .btn-sm{padding:.26rem .7rem;font-size:.78rem;}
+  .is-hidden{display:none!important;}
+  /* tabs（与 Skills 管理页一致的胶囊样式） */
+  .tabs{margin-top:1.6rem;display:flex;gap:.5rem;}
+  .tab{padding:.45rem 1.1rem;border:1px solid var(--border-strong);border-radius:999px;
+       background:var(--panel);color:var(--muted);font-size:.9rem;}
+  .tab.active{border-color:var(--primary-bg);background:var(--primary-bg);color:var(--primary-fg);}
   .searchbar{display:flex;gap:10px;margin:22px 0 6px;}
-  .searchbar input{flex:1;background:var(--panel);border:1px solid var(--border);color:var(--fg);
-       border-radius:8px;padding:12px 14px;font-size:1rem;}
-  .searchbar input:focus{outline:none;border-color:var(--accent);}
-  .primary{background:var(--accent);color:var(--primary-fg);font-weight:600;padding:0 22px;border:none;}
+  .searchbar input{flex:1;background:var(--panel);border:1px solid var(--border-strong);color:var(--fg);
+       border-radius:5px;padding:.7rem .85rem;font-size:1rem;font-family:inherit;}
+  .searchbar input:focus{outline:none;border-color:var(--hover);}
+  .primary{background:var(--primary-bg);color:var(--primary-fg);font-weight:600;padding:0 22px;border:none;}
   .primary:disabled{opacity:.5;cursor:not-allowed;}
   .opts{display:flex;flex-wrap:wrap;gap:16px;color:var(--muted);font-size:.86rem;margin-bottom:6px;}
-  .opts label{display:flex;align-items:center;gap:6px;cursor:pointer;}
+  .opts label{display:flex;align-items:flex-start;gap:6px;cursor:pointer;}
+  .opts label input[type="checkbox"]{margin-top:.35em;flex:none;}
+  .opts label span{min-width:0;}
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px;}
-  .chip{background:var(--panel);border:1px solid var(--border);border-radius:999px;
-        padding:3px 12px;font-size:.8rem;color:var(--muted);cursor:pointer;}
-  .chip:hover{border-color:var(--accent);color:var(--fg);}
+  .chip{background:var(--panel);border:1px solid var(--border-strong);border-radius:999px;
+        padding:3px 12px;font-size:.8rem;color:var(--muted);}
+  .chip:hover{border-color:var(--hover);color:var(--heading);}
   #status{color:var(--muted);font-size:.88rem;min-height:22px;margin:8px 0;}
-  .badge{display:inline-block;background:var(--panel);border:1px solid var(--border);
-         border-radius:999px;padding:1px 10px;font-size:.72rem;color:var(--accent);}
-  h2{margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:6px;}
+  .badge{display:inline-block;background:var(--src-bg);border:1px solid var(--border);
+         border-radius:999px;padding:1px 10px;font-size:.72rem;color:var(--accent);
+         font-family:'Inter',-apple-system,system-ui,sans-serif;}
+  h2{margin-top:34px;border-bottom:1px solid var(--border);padding-bottom:6px;color:var(--heading);font-weight:500;}
   .cards{display:grid;gap:12px;margin-top:14px;}
-  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 15px;}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:12px 15px;
+        transition:border-color .2s ease;}
+  .card:hover{border-color:var(--border-strong);}
   .card a.t{display:block;font-weight:600;color:var(--accent);text-decoration:none;margin:5px 0;}
   .card a.t:hover{text-decoration:underline;}
   .card .s{color:var(--muted);font-size:.88rem;margin:5px 0;}
   .card .m{color:var(--muted);font-size:.76rem;}
-  .src{font-size:.68rem;text-transform:uppercase;letter-spacing:.5px;padding:2px 8px;border-radius:6px;background:var(--src-bg);}
+  .src{font-size:.68rem;text-transform:uppercase;letter-spacing:.5px;padding:2px 8px;border-radius:6px;
+       background:var(--src-bg);font-family:'Inter',-apple-system,system-ui,sans-serif;}
   .src-arxiv{color:var(--red);} .src-huggingface{color:var(--green);} .src-web{color:var(--purple);}
   .summary p{white-space:pre-wrap;}
   ul.hl li{margin:5px 0;}
-  .toolbar{display:flex;gap:10px;margin-top:12px;}
+  .toolbar{display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-top:1.3rem;}
+  .count{font-size:.8rem;color:var(--muted);}
+  .msg{font-size:.85rem;min-height:1.2em;margin:.4rem 0;}
+  .ok{color:var(--green);} .err{color:var(--red);}
+  /* ===== 外部资源 ===== */
+  .site-list{display:flex;flex-direction:column;gap:.8rem;margin-top:.8rem;}
+  .site-card{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:1.05rem 1.2rem;
+             transition:border-color .2s ease;}
+  .site-card:hover{border-color:var(--border-strong);}
+  .site-head{display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap;}
+  .site-name{font-weight:600;font-size:1rem;color:var(--accent);text-decoration:none;}
+  .site-name:hover{text-decoration:underline;}
+  .site-tag{padding:.1rem .5rem;border-radius:999px;background:var(--src-bg);color:var(--muted);
+            font-size:.68rem;font-family:'Inter',-apple-system,system-ui,sans-serif;}
+  .site-desc{margin:.3rem 0 0;color:var(--muted);font-size:.87rem;}
+  .site-meta{margin-top:.5rem;display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;}
+  .site-url{color:var(--muted);font-size:.74rem;font-family:'Inter',-apple-system,system-ui,sans-serif;overflow-wrap:anywhere;}
+  .site-acts{display:flex;gap:.4rem;}
+  .empty-note{margin-top:1.2rem;color:var(--muted);font-size:.88rem;}
   /* modal */
   .mask{position:fixed;inset:0;background:var(--mask-bg);display:none;align-items:center;justify-content:center;z-index:10;}
   .mask.show{display:flex;}
-  .modal{background:var(--panel);border:1px solid var(--border);border-radius:12px;width:min(520px,92vw);
+  .modal{background:var(--panel);border:1px solid var(--border-strong);border-radius:10px;width:min(520px,92vw);
          padding:22px 24px;max-height:88vh;overflow:auto;}
-  .modal h3{margin:0 0 4px;}
+  .modal h3{margin:0 0 4px;color:var(--heading);}
   .modal .hint{color:var(--muted);font-size:.82rem;margin:0 0 16px;}
   .field{margin-bottom:14px;}
   .field label{display:block;font-size:.85rem;margin-bottom:5px;color:var(--fg);}
-  .field input,.field select{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--fg);
-       border-radius:8px;padding:9px 11px;font-size:.92rem;}
-  .field input:focus,.field select:focus{outline:none;border-color:var(--accent);}
+  .field input,.field select,.field textarea{width:100%;background:var(--bg);border:1px solid var(--border-strong);
+       color:var(--fg);border-radius:5px;padding:9px 11px;font-size:.92rem;font-family:inherit;}
+  .field textarea{min-height:88px;resize:vertical;}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--hover);}
   .field .sm{color:var(--muted);font-size:.75rem;margin-top:4px;}
   .modal-actions{display:flex;justify-content:space-between;gap:10px;margin-top:18px;}
-  .save{background:var(--green);color:var(--primary-fg);border:none;font-weight:600;padding:9px 20px;}
+  .modal-actions.end{justify-content:flex-end;}
+  .save{background:var(--primary-bg);color:var(--primary-fg);border:none;font-weight:600;padding:9px 20px;}
+  .save:disabled{opacity:.55;cursor:not-allowed;}
   .muted-btn{background:transparent;color:var(--muted);}
-  .ok{color:var(--green);} .err{color:var(--red);}
   a{color:var(--accent);}
-  footer{margin-top:60px;color:var(--muted);font-size:.8rem;text-align:center;}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <p style="margin:0 0 6px;font-size:.85rem;"><a href="../" style="text-decoration:none;">← 返回工具列表</a></p>
+  <p class="crumb"><a href="../">← 返回 Tools</a></p>
   <header>
     <div>
-      <h1>📡 OpenBench Radar</h1>
-      <p class="sub">输入兴趣关键词 → 自动检索 AI/LLM 基准 → 调研聚合报告</p>
+      <h1>OpenBench Radar 评估雷达</h1>
+      <p class="sub">输入兴趣关键词 → 自动检索 AI/LLM 基准 → 调研聚合报告；外部资源汇总同类基准雷达站点。</p>
     </div>
-    <div style="display:flex;gap:8px;">
-      <button class="icon-btn" id="btn-theme">☀️ 浅色</button>
-      <button class="icon-btn" id="btn-settings">⚙️ 模型配置</button>
+    <div class="head-actions">
+      <button class="btn" id="btn-theme">☀️ 浅色</button>
+      <button class="btn" id="btn-settings">⚙️ 模型配置</button>
+      <button class="btn" id="editToggle">进入编辑</button>
     </div>
   </header>
 
-  <div class="searchbar">
-    <input id="topics" type="text" placeholder="输入关键词，逗号分隔，例如：code generation benchmark, reasoning eval"/>
-    <button class="primary" id="btn-run">生成报告</button>
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tabRadar" data-view="radar">雷达检索</button>
+    <button class="tab" id="tabSites" data-view="sites">外部资源</button>
   </div>
 
-  <div class="chips" id="chips"></div>
+  <!-- ===== 视图一：雷达检索（原主界面） ===== -->
+  <section id="viewRadar">
+    <div class="searchbar">
+      <input id="topics" type="text" placeholder="输入关键词，逗号分隔，例如：code generation benchmark, reasoning eval"/>
+      <button class="primary" id="btn-run">生成报告</button>
+    </div>
 
-  <div class="opts">
-    <label><input type="checkbox" id="src-arxiv" checked/> arXiv</label>
-    <label><input type="checkbox" id="src-hf" checked/> Hugging Face</label>
-    <label>每源条数
-      <select id="maxitems" style="background:var(--panel);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:2px 6px;">
-        <option>8</option><option selected>12</option><option>20</option>
-      </select>
-    </label>
-    <label><input type="checkbox" id="use-llm"/> 浏览器内实时 LLM 摘要（需在 ⚙️ 模型配置里填好 API Key，直连失败时建议配置 <a href="docs/CLOUDFLARE_WORKER.md" target="_blank">Cloudflare Worker 代理</a>；也可直接看 <a href="reports/latest.html" target="_blank">服务端每日报告</a>）</label>
-  </div>
+    <div class="chips" id="chips"></div>
 
-  <div id="status"></div>
-  <div id="report"></div>
+    <div class="opts">
+      <label><input type="checkbox" id="src-arxiv" checked/> arXiv</label>
+      <label><input type="checkbox" id="src-hf" checked/> Hugging Face</label>
+      <label>每源条数
+        <select id="maxitems" style="background:var(--panel);color:var(--fg);border:1px solid var(--border-strong);border-radius:5px;padding:2px 6px;">
+          <option>8</option><option selected>12</option><option>20</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="use-llm"/> <span>浏览器内实时 LLM 摘要（需在 ⚙️ 模型配置里填好 API Key，直连失败时建议配置 <a href="docs/CLOUDFLARE_WORKER.md" target="_blank">Cloudflare Worker 代理</a>；也可直接看 <a href="reports/latest.html" target="_blank">服务端每日报告</a>）</span></label>
+    </div>
 
-  <footer>OpenBench Radar · 纯前端运行，API Key 仅存于本地浏览器，不上传、不提交仓库</footer>
+    <div id="status"></div>
+    <div id="report"></div>
+  </section>
+
+  <!-- ===== 视图二：外部资源 ===== -->
+  <section id="viewSites" class="is-hidden">
+    <div class="toolbar">
+      <span class="count" id="siteCount"></span>
+      <button class="btn btn-primary is-hidden" id="btnAddSite">+ 新增资源</button>
+    </div>
+    <div id="siteMsg" class="msg"></div>
+    <div class="site-list" id="siteList"></div>
+    <p class="empty-note is-hidden" id="siteEmpty">暂无外部资源。进入编辑后可新增。</p>
+  </section>
 </div>
 
 <!-- Settings modal -->
@@ -154,6 +217,57 @@
   </div>
 </div>
 
+<!-- Secret modal（进入编辑） -->
+<div class="mask" id="maskSecret">
+  <div class="modal">
+    <h3>输入秘钥进入编辑</h3>
+    <p class="hint">用于通过 GitHub Contents API 新增、编辑、删除外部资源列表。</p>
+    <div class="field">
+      <label>GitHub Personal Access Token</label>
+      <input id="secretInput" type="password" placeholder="ghp_… / github_pat_…" autocomplete="off"/>
+      <div class="sm">建议 fine-grained token，仅授予仓库 agent-2026-sophie/tools 的 Contents「读取与写入」权限；秘钥仅保存在当前浏览器 sessionStorage（关闭标签页即失效），只随请求发送至 api.github.com。</div>
+    </div>
+    <div id="secretMsg" class="msg"></div>
+    <div class="modal-actions end">
+      <div style="display:flex;gap:10px;">
+        <button class="muted-btn" id="btnSecretCancel">取消</button>
+        <button class="save" id="btnSecretOk">校验并进入编辑</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Site editor modal（新增/编辑外部资源） -->
+<div class="mask" id="maskSite">
+  <div class="modal">
+    <h3 id="maskSiteTitle">新增外部资源</h3>
+    <p class="hint">收录基准雷达、排行榜、对比面板等外部站点，保存后写入仓库 openbench-radar/data/sites.json 并自动部署。</p>
+    <div class="field">
+      <label>名称</label>
+      <input id="siteName" type="text" placeholder="例如：Benchmark Radar"/>
+    </div>
+    <div class="field">
+      <label>链接</label>
+      <input id="siteUrl" type="text" placeholder="https://…"/>
+    </div>
+    <div class="field">
+      <label>说明</label>
+      <textarea id="siteDesc" placeholder="一句话介绍该站点收录什么内容…"></textarea>
+    </div>
+    <div class="field">
+      <label>分类标签（可选）</label>
+      <input id="siteTag" type="text" placeholder="导航 / 排行榜 / 基准 / 对比面板…"/>
+    </div>
+    <div id="siteEditorMsg" class="msg"></div>
+    <div class="modal-actions end">
+      <div style="display:flex;gap:10px;">
+        <button class="muted-btn" id="btnSiteCancel">取消</button>
+        <button class="save" id="btnSiteSave">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 "use strict";
 // ---------------------------------------------------------------- config store
@@ -188,7 +302,7 @@ function applyTheme(t){
   localStorage.setItem(THEME_KEY, t);
 }
 $("btn-theme").onclick = () => applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
-applyTheme(localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark");
+applyTheme(localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light");
 
 // preset chips
 $("chips").innerHTML = PRESETS.map(p=>`<span class="chip">${esc(p)}</span>`).join("");
@@ -322,8 +436,8 @@ function render(res, items, topics){
     ${hl}
     <h2>检索发现</h2><div class="cards">${cards}</div>
     <div class="toolbar">
-      <button class="icon-btn" id="dl-md">⬇ 下载 Markdown</button>
-      <button class="icon-btn" id="dl-html">⬇ 下载 HTML</button>
+      <button class="btn" id="dl-md">⬇ 下载 Markdown</button>
+      <button class="btn" id="dl-html">⬇ 下载 HTML</button>
     </div>`;
   $("dl-md").onclick = ()=>download(`openbench-${today()}.md`, toMarkdown(LAST), "text/markdown");
   $("dl-html").onclick = ()=>download(`openbench-${today()}.html`, $("report").outerHTML, "text/html");
@@ -361,6 +475,197 @@ $("btn-run").onclick = async () => {
   finally{ $("btn-run").disabled=false; }
 };
 $("topics").addEventListener("keydown", e=>{ if(e.key==="Enter") $("btn-run").click(); });
+
+// ================================================================ tabs
+function switchView(v){
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === v));
+  $("viewRadar").classList.toggle("is-hidden", v !== "radar");
+  $("viewSites").classList.toggle("is-hidden", v !== "sites");
+  if(v === "sites") loadSites();
+}
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => switchView(b.dataset.view));
+
+// ================================================================ external sites
+const SITE_TOKEN_KEY = "obr-token";
+const SITE_PATH = "openbench-radar/data/sites.json";
+const SITE_BRANCH = "main";
+const SITE_OWNER = "agent-2026-sophie";
+const siteState = { token: sessionStorage.getItem(SITE_TOKEN_KEY) || "", editMode: false, sites: [], loaded: false };
+let editingSite = -1;   // -1 = 新增，>=0 = 编辑下标
+
+function ghHeaders(token){
+  const h = { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  if(token) h["Authorization"] = "Bearer " + token;
+  return h;
+}
+function ghContents(path, opts){
+  opts = opts || {};
+  return fetch("https://api.github.com/repos/" + SITE_OWNER + "/tools/contents/" + path, {
+    method: opts.method || "GET",
+    headers: ghHeaders(opts.token || siteState.token),
+    body: opts.body
+  });
+}
+async function ghErrMsg(res){
+  let m = "GitHub API " + res.status;
+  try{ const j = await res.json(); if(j && j.message) m = j.message; }catch(e){}
+  if(res.status === 401) m = "秘钥无效或已过期（401），请退出编辑后重新输入秘钥";
+  if(res.status === 403 && /rate limit/i.test(m)) m = "GitHub API 请求频率受限，请稍后再试";
+  return m + "（" + res.status + "）";
+}
+function b64enc(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = ""; const CH = 0x8000;
+  for(let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  return btoa(bin);
+}
+function siteMsg(html){ $("siteMsg").innerHTML = html; }
+
+async function loadSites(force){
+  if(siteState.loaded && !force){ renderSites(); return; }
+  try{
+    const res = await fetch("data/sites.json", { cache: "no-cache" });
+    if(res.ok){
+      const j = await res.json();
+      siteState.sites = Array.isArray(j) ? j : (Array.isArray(j.sites) ? j.sites : []);
+      siteState.loaded = true;
+      siteMsg("");
+    } else if(res.status === 404){
+      siteState.sites = []; siteState.loaded = true;
+    } else {
+      siteMsg("<span class='err'>加载外部资源失败：HTTP " + res.status + "</span>");
+    }
+  }catch(e){
+    siteMsg("<span class='err'>加载外部资源失败：" + esc(e.message) + "</span>");
+  }
+  renderSites();
+}
+
+function renderSites(){
+  $("siteCount").textContent = "共 " + siteState.sites.length + " 个站点";
+  $("btnAddSite").classList.toggle("is-hidden", !siteState.editMode);
+  $("editToggle").textContent = siteState.editMode ? "退出编辑" : "进入编辑";
+  const list = $("siteList");
+  if(!siteState.sites.length){ list.innerHTML = ""; $("siteEmpty").classList.remove("is-hidden"); return; }
+  $("siteEmpty").classList.add("is-hidden");
+  list.innerHTML = siteState.sites.map((s, i) => `
+    <div class="site-card">
+      <div class="site-head"><a class="site-name" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>${s.tag ? `<span class="site-tag">${esc(s.tag)}</span>` : ""}</div>
+      ${s.desc ? `<p class="site-desc">${esc(s.desc)}</p>` : ""}
+      <div class="site-meta"><span class="site-url">${esc(s.url)}</span>${siteState.editMode ? `<span class="site-acts"><button class="btn btn-sm" data-act="site-edit" data-i="${i}">编辑</button><button class="btn btn-sm btn-danger" data-act="site-del" data-i="${i}">删除</button></span>` : ""}</div>
+    </div>`).join("");
+}
+
+$("siteList").addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if(!b) return;
+  const i = parseInt(b.dataset.i, 10);
+  if(b.dataset.act === "site-edit") openSiteEditor(i);
+  if(b.dataset.act === "site-del") deleteSite(i);
+});
+
+function openSiteEditor(i){
+  editingSite = i;
+  const s = i >= 0 ? (siteState.sites[i] || {}) : {};
+  $("siteName").value = s.name || ""; $("siteUrl").value = s.url || "";
+  $("siteDesc").value = s.desc || ""; $("siteTag").value = s.tag || "";
+  $("maskSiteTitle").textContent = i >= 0 ? "编辑外部资源" : "新增外部资源";
+  $("siteEditorMsg").textContent = "";
+  $("maskSite").classList.add("show");
+}
+
+async function persistSites(sites, commitMsg){
+  const btn = $("btnSiteSave");
+  btn.disabled = true; const t = btn.textContent; btn.textContent = "保存中…";
+  try{
+    const g = await ghContents(SITE_PATH + "?ref=" + SITE_BRANCH);
+    let sha = null;
+    if(g.ok) sha = (await g.json()).sha;
+    else if(g.status !== 404) throw new Error(await ghErrMsg(g));
+    const payload = {
+      message: "openbench-radar: " + commitMsg,
+      content: b64enc(JSON.stringify({ updated: today(), sites }, null, 2) + "\n"),
+      branch: SITE_BRANCH
+    };
+    if(sha) payload.sha = sha;
+    const res = await ghContents(SITE_PATH, { method: "PUT", body: JSON.stringify(payload) });
+    if(!res.ok) throw new Error(await ghErrMsg(res));
+    siteState.sites = sites; siteState.loaded = true;
+    $("maskSite").classList.remove("show");
+    renderSites();
+    siteMsg("<span class='ok'>✅ 已保存并提交 GitHub，Pages 部署约 1 分钟后全站生效。</span>");
+  }catch(e){
+    const m = "<span class='err'>❌ " + esc(e.message) + "</span>";
+    $("siteEditorMsg").innerHTML = m;
+    if(!$("maskSite").classList.contains("show")) siteMsg(m);
+  }
+  btn.disabled = false; btn.textContent = t;
+}
+
+async function saveSite(){
+  const name = $("siteName").value.trim(), url = $("siteUrl").value.trim();
+  const desc = $("siteDesc").value.trim(), tag = $("siteTag").value.trim();
+  if(!name || !url){ $("siteEditorMsg").innerHTML = "<span class='err'>名称与链接为必填。</span>"; return; }
+  if(!/^https?:\/\//i.test(url)){ $("siteEditorMsg").innerHTML = "<span class='err'>链接需以 http(s):// 开头。</span>"; return; }
+  const entry = { name, url, desc, tag, updated: today() };
+  const sites = siteState.sites.slice();
+  if(editingSite >= 0) sites[editingSite] = entry; else sites.push(entry);
+  await persistSites(sites, (editingSite >= 0 ? "更新外部资源 " : "新增外部资源 ") + name);
+}
+async function deleteSite(i){
+  const s = siteState.sites[i]; if(!s) return;
+  if(!window.confirm("确定删除「" + s.name + "」？")) return;
+  const sites = siteState.sites.filter((_, k) => k !== i);
+  await persistSites(sites, "删除外部资源 " + s.name);
+}
+$("btnSiteSave").onclick = saveSite;
+$("btnSiteCancel").onclick = () => $("maskSite").classList.remove("show");
+$("maskSite").onclick = e => { if(e.target === $("maskSite")) $("maskSite").classList.remove("show"); };
+$("btnAddSite").onclick = () => openSiteEditor(-1);
+
+function openSecret(){
+  $("secretInput").value = siteState.token || "";
+  $("secretMsg").textContent = "";
+  $("maskSecret").classList.add("show");
+  $("secretInput").focus();
+}
+async function onSecretSubmit(){
+  const t = $("secretInput").value.trim();
+  if(!t){ $("secretMsg").innerHTML = "<span class='err'>请输入秘钥</span>"; return; }
+  const btn = $("btnSecretOk");
+  btn.disabled = true; btn.textContent = "校验中…";
+  try{
+    const r = await fetch("https://api.github.com/user", { headers: ghHeaders(t) });
+    if(r.status === 401) throw new Error("秘钥无效（GitHub 返回 401），请检查 token 是否正确或已过期");
+    const u = await r.json();
+    if(u.login !== SITE_OWNER) throw new Error("该秘钥所属账号（" + esc(u.login || "未知") + "）无权编辑本页内容");
+    const g = await ghContents(SITE_PATH + "?ref=" + SITE_BRANCH, { token: t });
+    if(!g.ok && g.status !== 404) throw new Error("token 有效，但无法读取仓库内容（" + g.status + "）：请确认已授予仓库 agent-2026-sophie/tools 的 Contents 读取与写入权限");
+    siteState.token = t; siteState.editMode = true;
+    sessionStorage.setItem(SITE_TOKEN_KEY, t);
+    $("maskSecret").classList.remove("show");
+    renderSites();
+    siteMsg("<span class='ok'>✅ 已进入编辑模式（秘钥校验通过）。</span>");
+  }catch(e){
+    $("secretMsg").innerHTML = "<span class='err'>" + esc(e.message) + "</span>";
+  }
+  btn.disabled = false; btn.textContent = "校验并进入编辑";
+}
+$("btnSecretOk").onclick = onSecretSubmit;
+$("secretInput").addEventListener("keydown", e => { if(e.key === "Enter") onSecretSubmit(); });
+$("btnSecretCancel").onclick = () => $("maskSecret").classList.remove("show");
+$("maskSecret").onclick = e => { if(e.target === $("maskSecret")) $("maskSecret").classList.remove("show"); };
+function exitEditMode(){ siteState.editMode = false; renderSites(); siteMsg("已退出编辑模式（只读浏览）。"); }
+$("editToggle").onclick = () => siteState.editMode ? exitEditMode() : openSecret();
+
+// sessionStorage 已有秘钥时静默恢复编辑模式
+(async function restoreEdit(){
+  if(!siteState.token) return;
+  try{
+    const r = await fetch("https://api.github.com/user", { headers: ghHeaders(siteState.token) });
+    if(r.ok && ((await r.json()).login === SITE_OWNER)){ siteState.editMode = true; renderSites(); }
+    else { sessionStorage.removeItem(SITE_TOKEN_KEY); siteState.token = ""; }
+  }catch(e){ /* 网络抖动忽略；用户手动进入编辑时会再校验 */ }
+})();
 </script>
 </body>
 </html>

@@ -1,0 +1,40 @@
+{
+  "updated": "2026-12-01",
+  "sites": [
+    {
+      "name": "Benchmark Radar",
+      "url": "https://benchmark-radar.org/",
+      "desc": "搜索 AI、LLM、Agent、多模态与 AI for Science 基准，以每日雷达形式汇总最新发布的 benchmark 数据集与评测资产。",
+      "tag": "导航",
+      "updated": "2026-12-01"
+    },
+    {
+      "name": "LMArena（Chatbot Arena）",
+      "url": "https://lmarena.ai/",
+      "desc": "基于真实用户盲测投票的大模型对战平台，覆盖文本、视觉等多赛道的 Elo 排行榜。",
+      "tag": "排行榜",
+      "updated": "2026-12-01"
+    },
+    {
+      "name": "LiveBench",
+      "url": "https://livebench.ai/",
+      "desc": "定期更新新题以抵御数据污染的大模型基准，涵盖推理、代码、数学、数据分析与语言等维度。",
+      "tag": "基准",
+      "updated": "2026-12-01"
+    },
+    {
+      "name": "Artificial Analysis",
+      "url": "https://artificialanalysis.ai/",
+      "desc": "横跨多家提供商的模型智能、速度与价格对比面板，附各基准独立评分。",
+      "tag": "对比面板",
+      "updated": "2026-12-01"
+    },
+    {
+      "name": "SuperCLUE",
+      "url": "https://www.superclueai.com/",
+      "desc": "中文通用大模型综合性测评基准，定期发布中文能力排行榜。",
+      "tag": "排行榜",
+      "updated": "2026-12-01"
+    }
+  ]
+}
